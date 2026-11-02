@@ -136,14 +136,17 @@ func accentClass(seed string) string {
 	return "tile-a" + string(rune('0'+n))
 }
 
-// fibChunk groups articles in fours for the Fibonacci mosaic.
+// fibChunk groups articles for the Fibonacci mosaic: one tall story on the
+// left and two smaller ones stacked on the right, so a page is three stories.
+const fibPerPage = 3
+
 func fibChunk(items []articleView) [][]articleView {
 	if len(items) == 0 {
 		return nil
 	}
 	var pages [][]articleView
-	for i := 0; i < len(items); i += 4 {
-		end := min(i+4, len(items))
+	for i := 0; i < len(items); i += fibPerPage {
+		end := min(i+fibPerPage, len(items))
 		pages = append(pages, items[i:end])
 	}
 	return pages
@@ -356,8 +359,9 @@ func (s *Server) handleCategory(w http.ResponseWriter, r *http.Request) {
 }
 
 func isMosaic(r *http.Request) bool {
-	// El mosaico es la vista principal; ?v=full vuelve a una por pantalla.
-	return r.URL.Query().Get("v") != "full"
+	// La vista por defecto es una nota por pantalla; el mosaico se pide con
+	// ?v=mosaic y el botón de la portada alterna entre las dos.
+	return r.URL.Query().Get("v") == "mosaic"
 }
 
 func viewHref(label, slug string, mosaic bool) string {
@@ -366,9 +370,9 @@ func viewHref(label, slug string, mosaic bool) string {
 		base = "/c/" + slug
 	}
 	if mosaic {
-		return base
+		return base + "?v=mosaic"
 	}
-	return base + "?v=full"
+	return base
 }
 
 func (s *Server) renderFeed(w http.ResponseWriter, r *http.Request, stream freshrss.Stream, label string) {
@@ -476,10 +480,10 @@ func (s *Server) renderFeedAs(w http.ResponseWriter, r *http.Request, stream fre
 	if data.Saved {
 		data.ToggleHref = "/guardados"
 		if !data.Mosaic {
-			data.ToggleHref = "/guardados?v=full"
+			data.ToggleHref = "/guardados?v=mosaic"
 		}
 	} else {
-		data.ToggleHref = viewHref(label, categorySlug(label), data.Mosaic)
+		data.ToggleHref = viewHref(label, categorySlug(label), !data.Mosaic)
 	}
 	s.render(w, r, http.StatusOK, tpl, data)
 }

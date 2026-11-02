@@ -75,7 +75,13 @@ check("home trae tarjetas", 'class="story-card' in home)
 check("home trae chips de secciones", 'class="chip-cat' in home)
 check("home trae dock", 'class="tabbar"' in home)
 check("home no trae FAB viejo", 'id="menu-fab"' not in home)
-check("home trae mosaico n-4", 'class="fib-cards n-4"' in home or 'fib-cards n-' in home)
+check("home arranca en una por pantalla", 'data-view="full"' in home)
+check("home muestra el botón de mosaico", 'class="view-fab"' in home and '?v=mosaic' in home)
+stM, _, mosaic = get("/?v=mosaic")
+check("mosaico responde", stM == 200 and 'data-view="mosaic"' in mosaic)
+check("mosaico es Fibonacci de 3", 'class="fib-cards n-3"' in mosaic)
+check("mosaico muestra la portada", 'class="feed-top"' in mosaic and 'class="tabbar"' in mosaic)
+check("mosaico vuelve a full", 'class="feed-view" href="/"' in mosaic)
 
 # enlaces internos del home
 import re

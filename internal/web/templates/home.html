@@ -43,6 +43,12 @@
   {{end}}
 </div>
 
+{{if not .Mosaic}}
+<a class="view-fab" href="{{.ToggleHref}}" aria-label="Ver mosaico" title="Mosaico">
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg>
+</a>
+{{end}}
+
 <nav class="tabbar" aria-label="Principal">
   <a class="tab{{if and (eq .Nav "home") (not .Saved)}} is-on{{end}}" href="/">
     <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h7v13H4zM13 5.5h7v8h-7z"/></svg>
