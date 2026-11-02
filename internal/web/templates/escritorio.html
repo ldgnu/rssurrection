@@ -26,7 +26,13 @@
     <p class="desk-sub">{{fecha .Now}}{{with .Category}} · {{.}}{{end}}</p>
   </div>
   <div class="desk-toolbar-actions">
-    <a class="dbtn dbtn-quiet" href="/escritorio">Actualizar</a>
+    {{if not .Saved}}
+    <a class="dbtn dbtn-quiet{{if .OnlyUnread}} is-on{{end}}" href="{{.UnreadHref}}" aria-pressed="{{if .OnlyUnread}}true{{else}}false{{end}}">{{if .OnlyUnread}}Ver todo{{else}}Solo sin leer{{end}}</a>
+    {{end}}
+    <a class="dbtn dbtn-quiet" href="/escritorio">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-right:.4rem"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg>
+      Actualizar
+    </a>
   </div>
 </header>
 
@@ -51,7 +57,7 @@
 
 {{if .Next}}
 <p class="desk-more">
-  <a class="dbtn" href="/escritorio?c={{.Next}}{{if .CategorySlug}}&amp;cat={{.CategorySlug}}{{end}}">Cargar más</a>
+  <a class="dbtn" href="{{.MoreHref}}">Cargar más</a>
 </p>
 {{end}}
 {{else}}

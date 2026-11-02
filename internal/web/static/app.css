@@ -1185,3 +1185,15 @@ body.is-desk::-webkit-scrollbar-track { background: transparent; }
 .desk-hero-img { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent); }
 .dbtn { border-color: color-mix(in srgb, var(--ink) 18%, var(--bg)); }
 .dbtn:hover { border-color: var(--accent); }
+
+/* El texto del destacado se apoya en la base de la foto: deja de flotar. */
+.desk-hero-link { align-items: end; }
+.desk-hero-body { padding-bottom: .2rem; }
+.desk-sub, .dcard-meta { color: color-mix(in srgb, var(--ink) 80%, var(--bg)); }
+
+
+.dbtn.is-on {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--accent);
+}

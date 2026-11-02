@@ -398,10 +398,13 @@ func (s *Server) renderFeedAs(w http.ResponseWriter, r *http.Request, stream fre
 		data.Diag, data.HasDiag = d, true
 	}
 
+	onlyUnread := r.URL.Query().Get("unread") == "1"
+	data.OnlyUnread = onlyUnread
 	page, err := s.src.StreamContents(r.Context(), freshrss.StreamQuery{
 		Stream:       stream,
 		Count:        homePageSize,
 		Continuation: r.URL.Query().Get("c"),
+		OnlyUnread:   onlyUnread,
 	})
 	if err != nil {
 		data.DiagErr = friendlyError(err)
@@ -442,6 +445,33 @@ func (s *Server) renderFeedAs(w http.ResponseWriter, r *http.Request, stream fre
 	if tpl == "escritorio" {
 		data.Articles = heroFirst(data.Articles)
 		data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(r.Context())
+		base := "/escritorio"
+		if data.Saved {
+			base = "/escritorio/guardados"
+		}
+		toggle := url.Values{}
+		if label != "" {
+			toggle.Set("cat", categorySlug(label))
+		}
+		if !onlyUnread {
+			toggle.Set("unread", "1")
+		}
+		if enc := toggle.Encode(); enc != "" {
+			data.UnreadHref = base + "?" + enc
+		} else {
+			data.UnreadHref = base
+		}
+		more := url.Values{}
+		if page.Continuation != "" {
+			more.Set("c", page.Continuation)
+		}
+		if label != "" {
+			more.Set("cat", categorySlug(label))
+		}
+		if onlyUnread {
+			more.Set("unread", "1")
+		}
+		data.MoreHref = base + "?" + more.Encode()
 	}
 	if data.Saved {
 		data.ToggleHref = "/guardados"

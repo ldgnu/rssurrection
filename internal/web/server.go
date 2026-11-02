@@ -244,6 +244,9 @@ type pageData struct {
 	HasRegional     bool
 	CategoryCounts  map[string]int
 	UnreadTotal     int
+	OnlyUnread      bool
+	UnreadHref      string
+	MoreHref        string
 }
 
 func (s *Server) baseData(title, nav string) pageData {

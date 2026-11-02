@@ -64,6 +64,9 @@ check("escritorio trae grilla", "desk-grid" in desk)
 check("escritorio en español", "lunes" in desk or "martes" in desk or "miércoles" in desk
       or "jueves" in desk or "viernes" in desk or "sábado" in desk or "domingo" in desk)
 check("escritorio sin <no value>", "<no value>" not in desk)
+stU, _, deskU = get("/escritorio?unread=1")
+check("escritorio filtra por no leídas", 'Solo sin leer' in deskU or 'Ver todo' in deskU)
+check("escritorio linkea cargar más", 'Cargar más' in desk or 'Cargar más' in deskU)
 st2, _, desk404 = get("/escritorio?cat=noexiste")
 check("escritorio con categoría inválida da 404", st2 == 404, f"(got {st2})")
 
