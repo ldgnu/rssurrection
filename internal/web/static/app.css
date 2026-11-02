@@ -1269,3 +1269,7 @@ body.is-stream:not(.mode-mosaic) .feed-top { display: none; }
 }
 .fib-cards .story-card:nth-child(2) .story-feed,
 .fib-cards .story-card:nth-child(3) .story-feed { font-size: .62rem; }
+
+/* El velo (z 45) estaba por encima de la hoja (z 41): cada toque caía en el
+   velo y la hoja se cerraba sola. La hoja va arriba del velo. */
+.sheet { z-index: 48; }

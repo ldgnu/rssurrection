@@ -116,6 +116,8 @@ for s in STATICS:
 st, h, css = get("/static/app.css")
 check("css tiene reglas del mosaico", ".fib-cards" in css and ".tabbar" in css)
 check("css sin restos del pagebox", ".fib-bg" not in css and ".fib-grip" not in css)
+# El velo de la hoja (z 45) tapaba la hoja (z 41) y el menú no se podía usar.
+check("la hoja queda arriba del velo", ".sheet { z-index: 48; }" in css)
 st, h, js = get("/static/app.js")
 check("js sin el grip viejo", "rssr-fib" not in js)
 check("js con progreso de lectura", "read-progress" in js)
