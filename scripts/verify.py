@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Batería de pruebas de RSSurrection contra una instancia local.
+
+Uso: python3 scripts/verify.py [http://127.0.0.1:8099]
+No toca datos: el único POST que escribe (star/unstar) restaura el estado.
+"""
+import json
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8099").rstrip("/")
+ORIGIN = BASE
+fails = []
+warns = []
+oks = []
+
+
+def req(path, method="GET", data=None, headers=None, follow=True):
+    url = BASE + path
+    body = None
+    hdrs = {"User-Agent": "rssr-verify/1"}
+    if headers:
+        hdrs.update(headers)
+    if data is not None:
+        body = json.dumps(data).encode()
+        hdrs["Content-Type"] = "application/json"
+    r = urllib.request.Request(url, data=body, headers=hdrs, method=method)
+    try:
+        with urllib.request.urlopen(r) as resp:
+            return resp.status, dict(resp.headers), resp.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read().decode("utf-8", "replace")
+
+
+def check(name, cond, detail=""):
+    if cond:
+        oks.append(name)
+    else:
+        fails.append(f"{name} {detail}".strip())
+
+
+def get(path, **kw):
+    return req(path, **kw)
+
+
+# ---------- 1. páginas ----------
+PAGES = ["/", "/?v=full", "/guardados", "/ajustes", "/menu", "/diag", "/feeds", "/categorias", "/login"]
+for p in PAGES:
+    st, h, body = get(p)
+    check(f"GET {p} -> 200", st == 200, f"(got {st})")
+    if st != 200:
+        continue
+    check(f"{p} sin errores de plantilla", "<no value>" not in body and "template:" not in body)
+    check(f"{p} tiene <title>", "<title>" in body)
+    check(f"{p} charset utf-8", "utf-8" in h.get("Content-Type", "").lower())
+
+st, h, home = get("/")
+check("home trae tarjetas", 'class="story-card' in home)
+check("home trae chips de secciones", 'class="chip-cat' in home)
+check("home trae dock", 'class="tabbar"' in home)
+check("home no trae FAB viejo", 'id="menu-fab"' not in home)
+check("home trae mosaico n-4", 'class="fib-cards n-4"' in home or 'fib-cards n-' in home)
+
+# enlaces internos del home
+import re
+
+hrefs = set(re.findall(r'href="(/[^"#]*)"', home))
+broken = []
+for href in sorted(hrefs):
+    if href.startswith("/static/"):
+        continue
+    st2, _, _ = get(href)
+    if st2 not in (200, 302, 303):
+        broken.append(f"{href}->{st2}")
+check("todos los enlaces internos del home responden", not broken, str(broken[:6]))
+
+# ---------- 2. estáticos ----------
+STATICS = [
+    "/static/app.css",
+    "/static/app.js",
+    "/static/theme.js",
+    "/static/manifest.webmanifest",
+    "/static/icon.svg",
+    "/static/icon-180.png",
+    "/static/icon-192.png",
+    "/static/icon-512.png",
+    "/static/sw.js",
+]
+for s in STATICS:
+    st, h, body = get(s)
+    check(f"{s} -> 200", st == 200, f"(got {st})")
+    check(f"{s} cacheable", "Cache-Control" in h or "ETag" in h)
+
+st, h, css = get("/static/app.css")
+check("css tiene reglas del mosaico", ".fib-cards" in css and ".tabbar" in css)
+check("css sin restos del pagebox", ".fib-bg" not in css and ".fib-grip" not in css)
+st, h, js = get("/static/app.js")
+check("js sin el grip viejo", "rssr-fib" not in js)
+check("js con progreso de lectura", "read-progress" in js)
+
+st, h, man = get("/static/manifest.webmanifest")
+try:
+    m = json.loads(man)
+    check("manifest válido", m.get("name") and m.get("start_url"))
+except Exception as e:
+    fails.append(f"manifest inválido: {e}")
+
+# ---------- 3. salud ----------
+for p in ["/healthz", "/readyz"]:
+    st, h, body = get(p)
+    check(f"{p} -> 200", st == 200, f"(got {st})")
+
+# ---------- 4. api ----------
+st, h, body = get("/api/feed?c=&v=mosaic")
+check("api/feed responde HTML", st == 200 and "story-card" in body, f"(got {st})")
+
+st, h, body = get("/api/feed?c=&v=full")
+check("api/feed full responde tarjetas", st == 200 and "story-card" in body, f"(got {st})")
+
+st, h, _ = get("/api/summary", method="POST", data={"key": "1"}, headers={"Origin": "https://evil.example"})
+check("api/summary cross-origin se rechaza", st == 403, f"(got {st})")
+
+st, h, _ = get("/api/read", method="POST", data={"key": "1", "read": True}, headers={"Origin": "https://evil.example"})
+check("api/read cross-origin se rechaza", st == 403, f"(got {st})")
+
+st, h, _ = get("/api/star", method="POST", data={"key": "1", "starred": True}, headers={"Origin": "https://evil.example"})
+check("api/star cross-origin se rechaza", st == 403, f"(got {st})")
+
+st, h, _ = get("/api/translate", method="POST", data={"texts": ["hola"]}, headers={"Origin": "https://evil.example"})
+check("api/translate cross-origin se rechaza", st == 403, f"(got {st})")
+
+st, h, _ = get("/api/read", method="POST", data={"key": "1", "read": False})
+check("api/read con body raro no explota", st in (200, 400, 404), f"(got {st})")
+
+# ---------- 5. round trip de favorito ----------
+st, h, home = get("/")
+keys = re.findall(r'data-key="(\d+)"[^>]*data-starred="([01])"', home)
+if keys:
+    key, starred = keys[0]
+    flipped = starred != "1"
+    st, _, _ = req("/api/star", method="POST", data={"key": key, "starred": flipped}, headers={"Origin": ORIGIN})
+    check("api/star con Origin responde 2xx", 200 <= st < 300, f"(got {st})")
+    st2, _, home2 = get("/")
+    check("el favorito quedó guardado en el servidor", f'data-key="{key}" data-starred="{1 if flipped else 0}"' in home2)
+    # restaurar
+    st3, _, _ = req("/api/star", method="POST", data={"key": key, "starred": starred == "1"}, headers={"Origin": ORIGIN})
+    check("api/star restaura el estado", 200 <= st3 < 300, f"(got {st3})")
+else:
+    warns.append("no encontré tarjetas con data-key para probar favoritos")
+
+# ---------- 6. seguridad básica ----------
+st, h, body = get("/")
+for hdr in ["Content-Security-Policy", "X-Content-Type-Options", "Referrer-Policy"]:
+    if hdr in h:
+        oks.append(f"header {hdr} presente")
+    else:
+        warns.append(f"falta header {hdr}")
+
+st, h, body = get("/no-existe-esta-ruta")
+check("404 en ruta inexistente", st == 404, f"(got {st})")
+
+st, h, body = get("/a/999999999")
+check("nota inexistente no explota", st in (404, 502), f"(got {st})")
+
+# ---------- 7. PWA / cache ----------
+st, h, sw = get("/static/sw.js")
+check("service worker se sirve", st == 200 and len(sw) > 50)
+
+print(json.dumps({
+    "ok": len(oks),
+    "fails": fails,
+    "warns": warns,
+}, indent=1, ensure_ascii=False))
+sys.exit(1 if fails else 0)

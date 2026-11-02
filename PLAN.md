@@ -15,6 +15,13 @@
   modo oscuro, temas, gestos, navegación inferior.
 - **Etapa 5 (parcial)** — proxy de imágenes y `og:image` con guarda SSRF,
   saneador de HTML, límites de body, `Origin` check, tests.
+- **Etapa 6** — rediseño de portada al estilo de una app de revista:
+  mosaico 2×2 que llena la pantalla sin huecos, chips de secciones siempre a
+  mano, dock flotante con vidrio (portada, secciones, guardados, ajustes),
+  tarjetas de papel cuando la nota no trae foto, progreso de lectura en el
+  lector y la hoja de opciones de la nota accesible desde el FAB (antes solo
+  existía la página de respaldo sin JavaScript). Verificado con
+  `scripts/verify.py` (83 chequeos) y `scripts/verify_auth.py` (10).
 
 ## Pendiente
 

@@ -23,9 +23,10 @@ Tomadas de una instancia de prueba (contenido público, sin datos personales).
 - Portada a pantalla completa con las noticias de tu FreshRSS, con gestos:
   vertical cambia de noticia, horizontal cambia de sección, toque abre,
   toque largo guarda en favoritos.
-- Mosaico de cuatro tarjetas con proporción arrastrable (se recuerda en el
-  dispositivo).
-- Lector con tipografía de diario, contenido saneado y link al original.
+- Mosaico 2×2 que llena la pantalla, chips de secciones arriba y dock
+  flotante de vidrio para moverse entre portada, secciones, guardados y ajustes.
+- Lector con tipografía de diario, contenido saneado, progreso de lectura y
+  link al original.
 - Guardados, secciones por categoría, búsqueda por medios regionales.
 - Resumen "de qué trata" con IA, sin spoilers (opcional).
 - Temas: auto, claro, sepia y alto contraste.

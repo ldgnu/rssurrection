@@ -46,24 +46,26 @@
   /* ---------- hoja de opciones (portada y lector) ---------- */
   safe('sheet', function () {
     var sheet = $('#sheet');
-    var fab = $('#actions-btn') || $('#menu-fab');
     var backdrop = $('#sheet-backdrop');
-    if (!sheet || !fab) return;
+    if (!sheet) return;
+    var openers = $$('[data-action="open-sheet"], #actions-btn, #menu-fab');
 
     function open() {
       sheet.classList.add('is-open');
       sheet.setAttribute('aria-hidden', 'false');
       if (backdrop) backdrop.classList.add('is-open');
-      fab.setAttribute('aria-expanded', 'true');
+      openers.forEach(function (b) { b.setAttribute('aria-expanded', 'true'); });
     }
     function close() {
       sheet.classList.remove('is-open');
       sheet.setAttribute('aria-hidden', 'true');
       if (backdrop) backdrop.classList.remove('is-open');
-      fab.setAttribute('aria-expanded', 'false');
+      openers.forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
     }
 
-    fab.addEventListener('click', function (e) { e.preventDefault(); open(); });
+    openers.forEach(function (btn) {
+      btn.addEventListener('click', function (e) { e.preventDefault(); open(); });
+    });
     if (backdrop) backdrop.addEventListener('click', close);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
 
@@ -443,47 +445,20 @@
     }
   });
 
-  /* ---------- mosaico: arrastrar proporción ---------- */
-  safe('fib', function () {
-    var KEY = 'rssr-fib', MIN = 0.34, MAX = 0.76;
-    function read() {
-      try {
-        var v = parseFloat(localStorage.getItem(KEY) || '');
-        if (isFinite(v) && v >= MIN && v <= MAX) return v;
-      } catch (e) {}
-      return 0.618;
+  /* ---------- progreso de lectura ---------- */
+  safe('progress', function () {
+    var bar = $('#read-progress');
+    if (!bar) return;
+    function update() {
+      var doc = document.documentElement;
+      var max = doc.scrollHeight - window.innerHeight;
+      var top = window.scrollY || doc.scrollTop || 0;
+      var p = max > 0 ? top / max : 0;
+      bar.style.width = (Math.min(1, Math.max(0, p)) * 100).toFixed(2) + '%';
     }
-    function write(v) {
-      document.body.style.setProperty('--fib', String(v));
-      try { localStorage.setItem(KEY, String(v)); } catch (e) {}
-    }
-    if (!$('.fib-page')) return;
-    write(read());
-
-    document.addEventListener('pointerdown', function (e) {
-      var grip = e.target.closest('.fib-grip');
-      if (!grip) return;
-      var page = grip.closest('.fib-page');
-      if (!page) return;
-      e.preventDefault();
-      var rect = page.getBoundingClientRect();
-      grip.classList.add('is-dragging');
-      function move(ev) {
-        var ratio = Math.min(MAX, Math.max(MIN, (ev.clientX - rect.left) / rect.width));
-        document.body.style.setProperty('--fib', ratio.toFixed(3));
-      }
-      function up() {
-        grip.classList.remove('is-dragging');
-        window.removeEventListener('pointermove', move);
-        window.removeEventListener('pointerup', up);
-        window.removeEventListener('pointercancel', up);
-        var v = parseFloat(getComputedStyle(document.body).getPropertyValue('--fib'));
-        if (isFinite(v)) write(v);
-      }
-      window.addEventListener('pointermove', move);
-      window.addEventListener('pointerup', up);
-      window.addEventListener('pointercancel', up);
-    }, { passive: false });
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    update();
   });
 
   /* ---------- compartir del lector ---------- */

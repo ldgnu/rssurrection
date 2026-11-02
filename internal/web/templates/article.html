@@ -1,4 +1,5 @@
 {{define "content"}}
+<div class="read-progress" id="read-progress" aria-hidden="true"></div>
 {{with .Article}}
 <div class="reader-wrap">
   <article class="reader" data-read-key="{{.Key}}">
@@ -31,7 +32,7 @@
     <p class="reader-end">Fin de la nota</p>
   </article>
 
-  <a class="fab" href="/a/{{.Key}}/opciones" aria-label="Opciones de la nota">
+  <a class="fab" href="/a/{{.Key}}/opciones" data-action="open-sheet" aria-label="Opciones de la nota">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
   </a>
 </div>

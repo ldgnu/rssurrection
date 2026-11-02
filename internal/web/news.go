@@ -236,6 +236,7 @@ func (s *Server) handleRegional(w http.ResponseWriter, r *http.Request) {
 	data.Mosaic = isMosaic(r)
 	data.ToggleHref = viewHref("Regional", "regional", !data.Mosaic)
 	data.Categories = s.categories(r.Context())
+	data.HasRegional = true
 	data.TranslateToggle = s.ai != nil
 	if err != nil {
 		data.DiagErr = "No se pudieron cargar los medios regionales."
@@ -350,6 +351,7 @@ func (s *Server) renderFeed(w http.ResponseWriter, r *http.Request, stream fresh
 	data.Category = label
 	data.CategorySlug = categorySlug(label)
 	data.Categories = s.categories(r.Context())
+	data.HasRegional = s.regional != nil && s.regional.Configured()
 	data.TranslateToggle = label == "Regional" && s.ai != nil
 	data.PrevHref, data.NextHref = categoryNeighbours(data.Categories, label)
 

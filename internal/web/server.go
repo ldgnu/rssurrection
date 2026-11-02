@@ -232,6 +232,7 @@ type pageData struct {
 	Notice          string
 	AIModel         string
 	Regional        []string
+	HasRegional     bool
 }
 
 func (s *Server) baseData(title, nav string) pageData {
