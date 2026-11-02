@@ -3,7 +3,7 @@
     {{if or .ImageURL .OGImage}}<img class="story-img" src="{{if .ImageURL}}{{.ImageURL}}{{else}}{{.OGImage}}{{end}}" alt="" referrerpolicy="no-referrer"{{if .Priority}} fetchpriority="high"{{else}} loading="lazy"{{end}} decoding="async">{{end}}
     <span class="story-scrim"></span>
     <span class="story-content">
-      <span class="story-feed">{{.Feed}}</span>
+      <span class="story-feed">{{corto .Feed}}</span>
       <span class="story-headline"{{if eq .Lang "en"}} data-tr{{end}}>{{.Title}}</span>
       {{if .Excerpt}}<span class="story-excerpt"{{if eq .Lang "en"}} data-tr{{end}}>{{.Excerpt}}</span>{{end}}
       <span class="story-time">{{when .Published}}</span>
