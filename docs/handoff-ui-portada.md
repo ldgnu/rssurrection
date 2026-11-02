@@ -1,0 +1,75 @@
+# Handoff — rediseño de portada (para hacker-agent y sre-agent)
+
+Rama: `ui/portada-revista` · commit `0b24d4e` · imagen construida local como
+`rssurrection:test` (no desplegada).
+
+## Qué cambió
+
+Front (CSS/JS/plantillas) y dos campos nuevos en el modelo de la vista:
+
+- **Mosaico 2×2** que llena la pantalla (`internal/web/templates/cards.html`,
+  `app.css`). Antes las tarjetas usaban `aspect-ratio` dentro de filas `1fr` y
+  dejaban huecos de ~90 px; ahora estiran. Páginas de 1 a 4 tarjetas con clases
+  `n-1`…`n-4`, sin `:has()`.
+- **Chips de secciones** en la portada y **dock flotante** con 4 destinos
+  (`home.html`). El dock es `position: fixed` con `backdrop-filter`.
+- **Vidrio** solo en superficies que flotan sobre contenido: dock, hoja de
+  opciones, FAB y barra del lector. El resto queda opaco.
+- **Lector**: barra de progreso (`#read-progress`) y el FAB ahora abre la hoja
+  de opciones; sin JS sigue navegando a la página de respaldo `/a/{key}/opciones`.
+- Imágenes no prioritarias pasan a `loading="lazy"`.
+- `app.env` agregado a `.gitignore` (tenía credenciales y **no** estaba
+  ignorado: `.env.*` no matchea `app.env`).
+- `internal/web/server.go` y `news.go`: campo `HasRegional` para decidir si se
+  muestra el chip de Regional.
+
+## Interfaz de escritorio
+
+- Rutas nuevas: `GET /escritorio` y `GET /escritorio/guardados`. Plantillas
+  propias (`layout-desk.html`, `escritorio.html`) registradas como página
+  `escritorio`; no comparten armazón con la app móvil.
+- `renderFeed` ahora delega en `renderFeedAs(..., tpl)`; el comportamiento de
+  la app móvil no cambió.
+- La barra lateral hace **una** llamada extra a `unread-count` por carga de
+  página (sin caché). Si molesta, se cachea 30 s.
+- `corto` y `fecha` son funciones de plantilla nuevas; `fechaLarga` evita las
+  fechas en inglés que salían con `Format`.
+
+## Para hacker-agent
+
+Revisar, en este orden:
+
+1. **`app.env`** — quedó fuera de git, pero el archivo existe en el working tree
+   con `FRESHRSS_API_PASSWORD` y `RSSURRECTION_AI_API_KEY`. Confirmar que el
+   `.gitignore` lo cubre y que no quedó en ningún commit del historial.
+2. **Chequeo de `Origin`**: `sameOrigin()` en `star.go` permite requests **sin**
+   header `Origin` (curl, clientes no-navegador). Los POST desde navegador
+   siempre lo mandan, así que cubre CSRF de formulario, pero conviene decidir si
+   se endurece (`Origin` obligatorio o `Sec-Fetch-Site`). No lo cambié.
+3. **Cookies**: sesión `HttpOnly` + `SameSite=Lax` + `Secure` cuando
+   `X-Forwarded-Proto: https`; la cookie de tamaño de letra es `HttpOnly: false`
+   a propósito (la lee el JS).
+4. **CSS nuevo**: nada de contenido dinámico interpolado en estilos; el dock y la
+   hoja usan variables de tema. No hay `innerHTML` nuevo en `app.js`.
+5. **Tests**: `python3 scripts/verify.py` (83 chequeos, incluye POST cross-origin
+   rechazado) y `python3 scripts/verify_auth.py <base> <user> <pass>` (10
+   chequeos de login, rate limit y cookie). Correr ambos contra una instancia
+   local antes de dar el OK.
+
+Resultado local: `gofmt` limpio, `go vet ./...` limpio, `go test -race ./...`
+verde, `verify.py` 83/83, `verify_auth.py` 10/10.
+
+## Para sre-agent
+
+1. La imagen se reconstruye con `docker compose -f deploy/compose.prod.yaml up -d --build`
+   (los estáticos van embebidos con `go:embed`: sin rebuild no hay cambio de CSS).
+2. Cloudflare cachea agresivo y el token no puede purgar: el `AssetVer` de los
+   assets se arma con el hash de build, así que un rebuild cambia la URL
+   (`/static/app.css?v=…`). Verificar que el `?v=` cambió después del deploy.
+3. Verificación post-deploy sin pasar por Cloudflare:
+   `curl -fsS http://<ip-del-contenedor>:8080/healthz` desde dentro de la red
+   `proxy`, y `curl -I https://rss.solisjavier.com.ar/static/app.css`.
+4. El contenedor quedó sin cambios de seguridad: `read_only`, `cap_drop: ALL`,
+   `no-new-privileges`, sin puertos publicados.
+5. Si algo sale mal: volver a `main` (`git switch main`) y rebuild; el commit no
+   toca migraciones ni variables de entorno nuevas.

@@ -23,6 +23,12 @@
   existía la página de respaldo sin JavaScript). Verificado con
   `scripts/verify.py` (83 chequeos) y `scripts/verify_auth.py` (10).
 
+- **Etapa 7** — interfaz propia para navegador en `/escritorio`: barra lateral
+  con secciones y contadores de no leídos reales, portada con nota destacada,
+  grilla de tres columnas, fechas en español y lector en columna de revista.
+  Es una plantilla y un armazón aparte (`layout-desk.html` + `escritorio.html`);
+  la app móvil sigue igual. `scripts/verify.py` cubre las dos vistas.
+
 ## Pendiente
 
 - Autenticación propia (cookie `HttpOnly`, `SameSite`, CSRF) antes de exponer

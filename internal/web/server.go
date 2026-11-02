@@ -98,15 +98,22 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	funcs := template.FuncMap{
 		"since":  humanSince,
 		"when":   humanTime,
+		"fecha":  fechaLarga,
+		"corto":  shortFeed,
 		"fmtDur": func(d time.Duration) string { return strconv.FormatInt(d.Milliseconds(), 10) + " ms" },
 	}
 	s.limiter = &loginLimiter{fails: make(map[string][]time.Time)}
 	s.assetVer = s.assetVersion()
 	s.pages = make(map[string]*template.Template, 4)
-	for _, name := range []string{"home", "setup", "diag", "error", "article", "feeds", "categorias", "ajustes", "menu", "login", "acciones"} {
+	for _, name := range []string{"home", "setup", "diag", "error", "article", "feeds", "categorias", "ajustes", "menu", "login", "acciones", "escritorio"} {
 		files := []string{"templates/layout.html", "templates/" + name + ".html"}
 		if name == "home" {
 			files = append(files, "templates/cards.html")
+		}
+		if name == "escritorio" {
+			// La vista de escritorio tiene su propio armazón: barra lateral en
+			// lugar de la cabecera de la app.
+			files = []string{"templates/layout-desk.html", "templates/escritorio.html"}
 		}
 		t, err := template.New("layout").Funcs(funcs).ParseFS(assets, files...)
 		if err != nil {
@@ -125,6 +132,8 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	mux.HandleFunc("GET /a/{key}", s.handleArticle)
 	mux.HandleFunc("GET /c/{slug}", s.handleCategory)
 	mux.HandleFunc("GET /guardados", s.handleSaved)
+	mux.HandleFunc("GET /escritorio", s.handleDesktop)
+	mux.HandleFunc("GET /escritorio/guardados", s.handleDesktopSaved)
 	mux.HandleFunc("GET /feeds", s.handleFeeds)
 	mux.HandleFunc("GET /categorias", s.handleCategories)
 	mux.HandleFunc("GET /regional", s.handleRegional)
@@ -233,6 +242,8 @@ type pageData struct {
 	AIModel         string
 	Regional        []string
 	HasRegional     bool
+	CategoryCounts  map[string]int
+	UnreadTotal     int
 }
 
 func (s *Server) baseData(title, nav string) pageData {

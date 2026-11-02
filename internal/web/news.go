@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
+	"fmt"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -74,7 +75,7 @@ func (s *Server) buildArticles(items []freshrss.Item) []articleView {
 			Title:       a.Title,
 			Feed:        a.FeedTitle,
 			Published:   a.Published,
-			Excerpt:     htmlsafe.Excerpt(a.ContentHTML, excerptRunes),
+			Excerpt:     trimLeadingTitle(a.Title, htmlsafe.Excerpt(a.ContentHTML, excerptRunes)),
 			ImageURL:    a.ImageURL,
 			Link:        a.Link,
 			Read:        a.Read,
@@ -94,6 +95,38 @@ func (s *Server) buildArticles(items []freshrss.Item) []articleView {
 		out = append(out, v)
 	}
 	return out
+}
+
+var mesesES = [...]string{"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+	"agosto", "septiembre", "octubre", "noviembre", "diciembre"}
+
+var diasES = [...]string{"domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"}
+
+// fechaLarga writes the date the way a newspaper masthead would.
+func fechaLarga(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return fmt.Sprintf("%s %d de %s", diasES[int(t.Weekday())], t.Day(), mesesES[int(t.Month())-1])
+}
+
+// shortFeed trims feed titles that carry a tagline after a separator
+// ("LOSSLESS Music - lossless music download"), which would otherwise
+// dominate every card.
+func shortFeed(name string) string {
+	s := strings.TrimSpace(name)
+	for _, sep := range []string{" | ", " - ", " – ", " · "} {
+		if i := strings.Index(s, sep); i > 2 {
+			s = s[:i]
+			break
+		}
+	}
+	s = strings.TrimSpace(s)
+	if len([]rune(s)) > 28 {
+		r := []rune(s)
+		s = strings.TrimSpace(string(r[:27])) + "…"
+	}
+	return s
 }
 
 // accentClass derives a stable colour from the feed name.
@@ -339,6 +372,12 @@ func viewHref(label, slug string, mosaic bool) string {
 }
 
 func (s *Server) renderFeed(w http.ResponseWriter, r *http.Request, stream freshrss.Stream, label string) {
+	s.renderFeedAs(w, r, stream, label, "home")
+}
+
+// renderFeedAs is renderFeed with a choice of page template: the mobile app
+// ("home") or the desktop reading room ("escritorio").
+func (s *Server) renderFeedAs(w http.ResponseWriter, r *http.Request, stream freshrss.Stream, label, tpl string) {
 	data := s.baseData(label, "home")
 	data.Bare = true
 	data.Stream = true
@@ -400,6 +439,10 @@ func (s *Server) renderFeed(w http.ResponseWriter, r *http.Request, stream fresh
 		}
 		go s.warmSummaries(keys)
 	}
+	if tpl == "escritorio" {
+		data.Articles = heroFirst(data.Articles)
+		data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(r.Context())
+	}
 	if data.Saved {
 		data.ToggleHref = "/guardados"
 		if !data.Mosaic {
@@ -408,7 +451,108 @@ func (s *Server) renderFeed(w http.ResponseWriter, r *http.Request, stream fresh
 	} else {
 		data.ToggleHref = viewHref(label, categorySlug(label), data.Mosaic)
 	}
-	s.render(w, r, http.StatusOK, "home", data)
+	s.render(w, r, http.StatusOK, tpl, data)
+}
+
+// trimLeadingTitle removes a repeated headline at the start of the excerpt.
+// Some feeds (music releases, press wires) start the body with the title,
+// and on the portada that reads as a stutter.
+func trimLeadingTitle(title, excerpt string) string {
+	t, e := strings.TrimSpace(title), strings.TrimSpace(excerpt)
+	if t == "" || e == "" {
+		return e
+	}
+	rt, re := []rune(t), []rune(e)
+	if len(re) > len(rt) && strings.EqualFold(string(re[:len(rt)]), t) {
+		return strings.TrimSpace(strings.TrimLeft(string(re[len(rt):]), ":–-—·| 	\n"))
+	}
+	return e
+}
+
+// heroFirst puts a story with a real photo at the top: the portada needs a
+// hero image, and feed order alone often starts with a text-only release.
+func heroFirst(items []articleView) []articleView {
+	if len(items) < 2 {
+		return items
+	}
+	pick := 0
+	for i, a := range items {
+		if a.ImageURL != "" && len([]rune(a.Title)) >= 24 {
+			pick = i
+			break
+		}
+	}
+	if pick == 0 {
+		return items
+	}
+	out := make([]articleView, 0, len(items))
+	out = append(out, items[pick])
+	out = append(out, items[:pick]...)
+	out = append(out, items[pick+1:]...)
+	return out
+}
+
+// unreadByLabel maps category names to unread counters for the sidebar.
+func (s *Server) unreadByLabel(ctx context.Context) (map[string]int, int) {
+	out := make(map[string]int)
+	if s.src == nil {
+		return out, 0
+	}
+	uc, err := s.src.UnreadCounts(ctx)
+	if err != nil {
+		s.log.Warn("cannot load unread counters", "error", err)
+		return out, 0
+	}
+	for _, e := range uc.Entries {
+		if !strings.HasPrefix(e.ID, "user/-/label/") {
+			continue
+		}
+		label, uerr := url.PathUnescape(strings.TrimPrefix(e.ID, "user/-/label/"))
+		if uerr != nil || label == "" {
+			continue
+		}
+		out[label] = e.Count
+	}
+	return out, uc.TotalUnread()
+}
+
+// handleDesktop renders the browser-first layout: sidebar, portada and grilla.
+func (s *Server) handleDesktop(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.FreshRSS.Configured() {
+		s.render(w, r, http.StatusOK, "setup", s.baseData("Configuración pendiente", "home"))
+		return
+	}
+	label := ""
+	if slug := strings.TrimSpace(r.URL.Query().Get("cat")); slug != "" {
+		for _, c := range s.categories(r.Context()) {
+			if c.Slug == slug {
+				label = c.Label
+				break
+			}
+		}
+		if label == "" {
+			s.notFound(w, r)
+			return
+		}
+	}
+	stream := freshrss.ReadingList()
+	if label != "" {
+		st, err := freshrss.LabelStream(label)
+		if err != nil {
+			s.notFound(w, r)
+			return
+		}
+		stream = st
+	}
+	s.renderFeedAs(w, r, stream, label, "escritorio")
+}
+
+func (s *Server) handleDesktopSaved(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.FreshRSS.Configured() {
+		s.render(w, r, http.StatusOK, "setup", s.baseData("Configuración pendiente", "home"))
+		return
+	}
+	s.renderFeedAs(w, r, freshrss.Starred(), "Guardados", "escritorio")
 }
 
 // handleFeed returns the next batch of story cards as an HTML fragment.

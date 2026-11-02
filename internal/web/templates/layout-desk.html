@@ -1,0 +1,51 @@
+{{define "layout"}}<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#faf5ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17130f" media="(prefers-color-scheme: dark)">
+<title>{{.Title}} · RSSurrection</title>
+<script src="/static/theme.js?v={{.AssetVer}}"></script>
+<link rel="stylesheet" href="/static/app.css?v={{.AssetVer}}">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+</head>
+<body class="is-desk" data-font="1">
+<a class="skip" href="#main">Saltar al contenido</a>
+<div class="desk-shell">
+  <aside class="desk-rail">
+    <a class="desk-brand" href="/escritorio"><span class="wordmark-dot" aria-hidden="true"></span>RSSurrection</a>
+
+    <nav aria-label="Principal">
+      <a class="desk-nav-item{{if and (not .Category) (not .Saved)}} is-on{{end}}" href="/escritorio">
+        <span class="desk-label">Portada</span>
+        {{if .UnreadTotal}}<span class="desk-badge">{{.UnreadTotal}}</span>{{end}}
+      </a>
+      <a class="desk-nav-item{{if .Saved}} is-on{{end}}" href="/escritorio/guardados">Guardados</a>
+      {{if .HasRegional}}<a class="desk-nav-item{{if eq .Category "Regional"}} is-on{{end}}" href="/regional">Regional</a>{{end}}
+    </nav>
+
+    <p class="desk-rail-label">Secciones</p>
+    <nav aria-label="Secciones">
+      {{range .Categories}}
+      <a class="desk-nav-item{{if eq .Label $.Category}} is-on{{end}}" href="/escritorio?cat={{.Slug}}">
+        <span class="desk-label">{{.Label}}</span>
+        {{with index $.CategoryCounts .Label}}{{if .}}<span class="desk-badge">{{.}}</span>{{end}}{{end}}
+      </a>
+      {{end}}
+    </nav>
+
+    <div class="desk-rail-foot">
+      <a class="desk-nav-item" href="/ajustes">Ajustes</a>
+      <a class="desk-nav-item" href="/">Versión móvil</a>
+      <p class="desk-version">{{if .Version}}{{.Version}}{{end}}</p>
+    </div>
+  </aside>
+
+  <main id="main">
+  {{template "content" .}}
+  </main>
+</div>
+</body>
+</html>{{end}}

@@ -25,6 +25,9 @@ Tomadas de una instancia de prueba (contenido público, sin datos personales).
   toque largo guarda en favoritos.
 - Mosaico 2×2 que llena la pantalla, chips de secciones arriba y dock
   flotante de vidrio para moverse entre portada, secciones, guardados y ajustes.
+- **Vista de escritorio** en `/escritorio`: barra lateral con secciones y
+  contadores de no leídos, nota destacada, grilla de tres columnas y lector
+  en columna de revista. La app móvil queda en `/`.
 - Lector con tipografía de diario, contenido saneado, progreso de lectura y
   link al original.
 - Guardados, secciones por categoría, búsqueda por medios regionales.

@@ -46,7 +46,8 @@ def get(path, **kw):
 
 
 # ---------- 1. páginas ----------
-PAGES = ["/", "/?v=full", "/guardados", "/ajustes", "/menu", "/diag", "/feeds", "/categorias", "/login"]
+PAGES = ["/", "/?v=full", "/guardados", "/ajustes", "/menu", "/diag", "/feeds", "/categorias", "/login",
+         "/escritorio", "/escritorio/guardados"]
 for p in PAGES:
     st, h, body = get(p)
     check(f"GET {p} -> 200", st == 200, f"(got {st})")
@@ -55,6 +56,16 @@ for p in PAGES:
     check(f"{p} sin errores de plantilla", "<no value>" not in body and "template:" not in body)
     check(f"{p} tiene <title>", "<title>" in body)
     check(f"{p} charset utf-8", "utf-8" in h.get("Content-Type", "").lower())
+
+st, h, desk = get("/escritorio")
+check("escritorio trae barra lateral", 'class="desk-rail"' in desk)
+check("escritorio trae hero", 'class="desk-hero-title"' in desk)
+check("escritorio trae grilla", "desk-grid" in desk)
+check("escritorio en español", "lunes" in desk or "martes" in desk or "miércoles" in desk
+      or "jueves" in desk or "viernes" in desk or "sábado" in desk or "domingo" in desk)
+check("escritorio sin <no value>", "<no value>" not in desk)
+st2, _, desk404 = get("/escritorio?cat=noexiste")
+check("escritorio con categoría inválida da 404", st2 == 404, f"(got {st2})")
 
 st, h, home = get("/")
 check("home trae tarjetas", 'class="story-card' in home)

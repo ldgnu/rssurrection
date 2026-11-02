@@ -1,0 +1,70 @@
+{{define "dcard"}}<article class="dcard{{if .Read}} is-read{{end}}{{if and (not .ImageURL) (not .OGImage)}} is-plain{{end}}">
+  <a class="dcard-link" href="{{if .External}}{{.Href}}{{else}}/a/{{.Key}}{{end}}"{{if .External}} target="_blank" rel="noopener noreferrer"{{end}}>
+    {{if or .ImageURL .OGImage}}
+    <img class="dcard-img" src="{{if .ImageURL}}{{.ImageURL}}{{else}}{{.OGImage}}{{end}}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">
+    {{else}}<span class="dcard-img dcard-img-empty" aria-hidden="true"></span>{{end}}
+    <p class="dcard-kicker">{{corto .Feed}}</p>
+    <h3 class="dcard-title"{{if eq .Lang "en"}} data-tr{{end}}>{{.Title}}</h3>
+    {{if gt (len .Excerpt) 40}}<p class="dcard-lead"{{if eq .Lang "en"}} data-tr{{end}}>{{.Excerpt}}</p>{{end}}
+    <p class="dcard-meta"><time datetime="{{.Published.Format "2006-01-02T15:04:05Z07:00"}}">{{when .Published}}</time>{{if .Domain}}<span aria-hidden="true">·</span>{{.Domain}}{{end}}</p>
+  </a>
+</article>{{end}}
+
+{{define "content"}}
+{{if .DiagErr}}
+<section class="desk-notice" role="alert">
+  <h2>No se pudieron cargar las noticias</h2>
+  <p>{{.DiagErr}}</p>
+  <p><a class="dbtn" href="/escritorio">Reintentar</a></p>
+</section>
+{{end}}
+
+{{if .Articles}}
+<header class="desk-toolbar">
+  <div>
+    <h1 class="desk-title">{{if .Saved}}Guardados{{else if .Category}}{{.Category}}{{else}}Portada{{end}}</h1>
+    <p class="desk-sub">{{fecha .Now}}{{with .Category}} · {{.}}{{end}}</p>
+  </div>
+  <div class="desk-toolbar-actions">
+    <a class="dbtn dbtn-quiet" href="/escritorio">Actualizar</a>
+  </div>
+</header>
+
+{{$hero := index .Articles 0}}
+<article class="desk-hero">
+  <a class="desk-hero-link" href="{{if $hero.External}}{{$hero.Href}}{{else}}/a/{{$hero.Key}}{{end}}"{{if $hero.External}} target="_blank" rel="noopener noreferrer"{{end}}>
+    {{if or $hero.ImageURL $hero.OGImage}}
+    <img class="desk-hero-img" src="{{if $hero.ImageURL}}{{$hero.ImageURL}}{{else}}{{$hero.OGImage}}{{end}}" alt="" referrerpolicy="no-referrer" fetchpriority="high" decoding="async">
+    {{end}}
+    <div class="desk-hero-body">
+      <p class="dcard-kicker">{{corto $hero.Feed}}</p>
+      <h2 class="desk-hero-title">{{$hero.Title}}</h2>
+      {{if gt (len $hero.Excerpt) 80}}<p class="desk-hero-lead">{{$hero.Excerpt}}</p>{{end}}
+      <p class="dcard-meta"><time datetime="{{$hero.Published.Format "2006-01-02T15:04:05Z07:00"}}">{{when $hero.Published}}</time>{{if $hero.Domain}}<span aria-hidden="true">·</span>{{$hero.Domain}}{{end}}</p>
+    </div>
+  </a>
+</article>
+
+<section class="desk-grid" aria-label="Más noticias">
+  {{range $i, $a := .Articles}}{{if $i}}{{template "dcard" $a}}{{end}}{{end}}
+</section>
+
+{{if .Next}}
+<p class="desk-more">
+  <a class="dbtn" href="/escritorio?c={{.Next}}{{if .CategorySlug}}&amp;cat={{.CategorySlug}}{{end}}">Cargar más</a>
+</p>
+{{end}}
+{{else}}
+{{if not .DiagErr}}
+<section class="desk-empty">
+  {{if .Saved}}
+  <h2>Todavía no guardaste nada</h2>
+  <p>El corazón de cada nota la guarda acá.</p>
+  {{else}}
+  <h2>Sin artículos</h2>
+  <p>FreshRSS respondió bien pero no devolvió notas para esta sección.</p>
+  {{end}}
+</section>
+{{end}}
+{{end}}
+{{end}}
