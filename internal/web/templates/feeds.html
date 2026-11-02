@@ -3,6 +3,15 @@
   <header class="feeds-head">
     <h1>Feeds</h1>
     <p class="feeds-count">{{len .Feeds}} suscripciones</p>
+
+    <form class="feeds-add" method="post" action="/feeds/add">
+      <input class="feeds-add-input" type="url" name="url" required
+             placeholder="Pegá la URL del feed o del sitio" aria-label="URL del feed">
+      <button class="feed-save feeds-add-btn" type="submit" aria-label="Agregar feed" title="Agregar feed">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </form>
+
     <nav class="feeds-sort" aria-label="Ordenar">
       <a href="/feeds?sort=name" {{if eq .Sort "name"}}aria-current="page"{{end}}>Nombre</a>
       <a href="/feeds?sort=unread" {{if eq .Sort "unread"}}aria-current="page"{{end}}>No leídos</a>
@@ -25,8 +34,14 @@
             {{if .Unread}}<span class="feed-unread">{{.Unread}} sin leer</span>{{end}}
           </p>
         </div>
-        <button class="feed-save" type="submit" aria-label="Guardar nombre">
+        <button class="feed-save" type="submit" aria-label="Guardar nombre" title="Guardar nombre">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+        </button>
+      </form>
+      <form method="post" action="/feeds/remove" data-confirm="¿Quitar {{.Title}} de FreshRSS?">
+        <input type="hidden" name="id" value="{{.ID}}">
+        <button class="feed-save feed-remove" type="submit" aria-label="Quitar feed" title="Quitar feed">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </form>
     </li>

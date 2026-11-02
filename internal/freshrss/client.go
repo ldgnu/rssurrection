@@ -644,6 +644,41 @@ func (c *Client) SetStarred(ctx context.Context, keys []string, starred bool) er
 	return c.EditTag(ctx, keys, nil, []string{TagStarred})
 }
 
+// MarkAllRead marks every item in the stream older than now as read.
+func (c *Client) MarkAllRead(ctx context.Context, stream Stream) error {
+	form := url.Values{}
+	form.Set("s", stream.ID())
+	form.Set("ts", strconv.FormatInt(c.now().UnixNano(), 10))
+	return c.postWrite(ctx, "mark-all-as-read", "/reader/api/0/mark-all-as-read", form)
+}
+
+// QuickAdd subscribes to a feed by URL (or by site URL, FreshRSS finds the feed).
+func (c *Client) QuickAdd(ctx context.Context, feedURL string) error {
+	feedURL = strings.TrimSpace(feedURL)
+	if feedURL == "" || len([]rune(feedURL)) > 2000 {
+		return apiErr("quickadd", 0, ErrBadRequest, "invalid feed url")
+	}
+	u, err := url.Parse(feedURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return apiErr("quickadd", 0, ErrBadRequest, "feed url must be http or https")
+	}
+	form := url.Values{}
+	form.Set("quickadd", u.String())
+	return c.postWrite(ctx, "quickadd", "/reader/api/0/subscription/quickadd", form)
+}
+
+// Unsubscribe removes a feed from FreshRSS.
+func (c *Client) Unsubscribe(ctx context.Context, feedID string) error {
+	if _, err := FeedStream(feedID); err != nil {
+		return apiErr("subscription/edit", 0, ErrBadRequest, "invalid feed id")
+	}
+	ref := strings.TrimPrefix(strings.TrimSpace(feedID), "feed/")
+	form := url.Values{}
+	form.Set("ac", "unsubscribe")
+	form.Set("s", "feed/"+strings.TrimLeft(ref, "0"))
+	return c.postWrite(ctx, "subscription/edit", "/reader/api/0/subscription/edit", form)
+}
+
 // RenameFeed changes a subscription title (GReader subscription/edit).
 func (c *Client) RenameFeed(ctx context.Context, feedID, title string) error {
 	if _, err := FeedStream(feedID); err != nil {

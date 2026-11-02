@@ -35,6 +35,21 @@ Front (CSS/JS/plantillas) y dos campos nuevos en el modelo de la vista:
 - `corto` y `fecha` son funciones de plantilla nuevas; `fechaLarga` evita las
   fechas en inglés que salían con `Format`.
 
+## Funciones nuevas (Etapa 8)
+
+- `POST /api/mark-all-read` `{scope: all|saved|category|feed, id}` →
+  `mark-all-as-read` de FreshRSS. Marca en bloque: es la operación más
+  destructiva de la app, por eso pide confirmación en el cliente.
+- `POST /api/subscribe` `{url}` → `subscription/quickadd`. Solo http/https,
+  validado antes de salir.
+- `POST /api/unsubscribe` `{feed}` → `subscription/edit?ac=unsubscribe`.
+- `POST /feeds/add` y `POST /feeds/remove` son las versiones sin JavaScript
+  (formulario con `Origin` check y `data-confirm`).
+- Los cuatro respetan `sameOrigin`, límite de body y códigos de error
+  traducidos (`upstreamStatus`).
+- Probado de punta a punta con un feed temporal: alta, marcar todo leído y
+  baja, verificando que la cuenta quedara como estaba.
+
 ## Para hacker-agent
 
 Revisar, en este orden:

@@ -303,7 +303,10 @@ func (s *Server) handleMenu(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
-	data := s.baseData("Ajustes", "home")
+	data := s.baseData("Ajustes", "ajustes")
+	data.Categories = s.categories(r.Context())
+	data.HasRegional = s.regional != nil && s.regional.Configured()
+	data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(r.Context())
 	data.Mosaic = isMosaic(r)
 	data.ToggleHref = "/"
 	if data.Mosaic {
@@ -322,6 +325,8 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleCategories(w http.ResponseWriter, r *http.Request) {
 	data := s.baseData("Categorías", "feeds")
 	data.Categories = s.categories(r.Context())
+	data.HasRegional = s.regional != nil && s.regional.Configured()
+	data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(r.Context())
 	s.render(w, r, http.StatusOK, "categorias", data)
 }
 
@@ -697,6 +702,10 @@ func (s *Server) handleArticle(w http.ResponseWriter, r *http.Request) {
 
 	data := s.baseData(a.Title, "home")
 	data.Bare = true
+	data.BackHref = "/escritorio"
+	data.Categories = s.categories(r.Context())
+	data.HasRegional = s.regional != nil && s.regional.Configured()
+	data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(r.Context())
 	data.AIEnabled = s.ai != nil
 	data.FontSize = "1"
 	if c, err := r.Cookie("rssr_font"); err == nil && (c.Value == "1" || c.Value == "2" || c.Value == "3") {

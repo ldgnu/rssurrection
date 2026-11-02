@@ -29,6 +29,13 @@
   Es una plantilla y un armazón aparte (`layout-desk.html` + `escritorio.html`);
   la app móvil sigue igual. `scripts/verify.py` cubre las dos vistas.
 
+- **Etapa 8** — funciones que faltaban de FreshRSS y armazón único:
+  `mark-all-as-read` (todo, sección o feed), alta y baja de feeds por URL
+  (`subscription/quickadd` y `subscription/edit`), botones de icono en la barra
+  de la portada, y el lector movido al armazón de escritorio (barra lateral o
+  dock según el ancho). `feeds`, `ajustes` y `categorias` también viven dentro
+  del armazón. `verify.py`: 113 chequeos.
+
 ## Pendiente
 
 - Autenticación propia (cookie `HttpOnly`, `SameSite`, CSRF) antes de exponer

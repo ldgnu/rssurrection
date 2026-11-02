@@ -47,6 +47,9 @@ type DataSource interface {
 	Subscriptions(ctx context.Context) ([]freshrss.Subscription, error)
 	UnreadCounts(ctx context.Context) (freshrss.UnreadCounts, error)
 	RenameFeed(ctx context.Context, feedID, title string) error
+	MarkAllRead(ctx context.Context, stream freshrss.Stream) error
+	QuickAdd(ctx context.Context, feedURL string) error
+	Unsubscribe(ctx context.Context, feedID string) error
 }
 
 // Server holds the HTTP handlers and rendered templates.
@@ -110,6 +113,15 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 		if name == "home" {
 			files = append(files, "templates/cards.html")
 		}
+		if name == "feeds" || name == "ajustes" || name == "categorias" {
+			// Estas páginas también viven dentro del armazón de escritorio.
+			files = []string{"templates/layout-desk.html", "templates/" + name + ".html"}
+		}
+		if name == "article" {
+			// El lector comparte armazón con la vista de escritorio: barra
+			// lateral en la compu y dock en el teléfono.
+			files = []string{"templates/layout-desk.html", "templates/article.html"}
+		}
 		if name == "escritorio" {
 			// La vista de escritorio tiene su propio armazón: barra lateral en
 			// lugar de la cabecera de la app.
@@ -147,10 +159,15 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	mux.HandleFunc("POST /login", s.handleLogin)
 	mux.HandleFunc("POST /logout", s.handleLogout)
 	mux.HandleFunc("POST /feeds/rename", s.handleRenameFeed)
+	mux.HandleFunc("POST /feeds/add", s.handleAddFeed)
+	mux.HandleFunc("POST /feeds/remove", s.handleRemoveFeed)
 	mux.HandleFunc("POST /api/summary", s.handleSummary)
 	mux.HandleFunc("POST /api/translate", s.handleTranslate)
 	mux.HandleFunc("POST /api/star", s.handleStar)
 	mux.HandleFunc("POST /api/read", s.handleRead)
+	mux.HandleFunc("POST /api/mark-all-read", s.handleMarkAllRead)
+	mux.HandleFunc("POST /api/subscribe", s.handleSubscribe)
+	mux.HandleFunc("POST /api/unsubscribe", s.handleUnsubscribe)
 	mux.HandleFunc("GET /api/feed", s.handleFeed)
 	if mp != nil {
 		mux.HandleFunc("GET /img", mp.HandleImage)
@@ -247,6 +264,7 @@ type pageData struct {
 	OnlyUnread      bool
 	UnreadHref      string
 	MoreHref        string
+	BackHref        string
 }
 
 func (s *Server) baseData(title, nav string) pageData {

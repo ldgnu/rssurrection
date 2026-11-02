@@ -445,6 +445,35 @@
     }
   });
 
+  /* ---------- marcar todo como leído ---------- */
+  safe('mark-all', function () {
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-action="mark-all"]');
+      if (!btn) return;
+      e.preventDefault();
+      var scope = btn.getAttribute('data-scope') || 'all';
+      var id = btn.getAttribute('data-id') || '';
+      var label = scope === 'category' ? 'esta sección' : (scope === 'saved' ? 'los guardados' : 'todas las notas');
+      if (!window.confirm('¿Marcar ' + label + ' como leídas?')) return;
+      fetch('/api/mark-all-read', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: scope, id: id })
+      }).then(function (r) { if (!r.ok) throw new Error(r.status); toast('Marcado como leído'); window.setTimeout(function () { location.reload(); }, 600); })
+        .catch(function () { toast('No se pudo marcar'); });
+    });
+  });
+
+  /* ---------- formularios que piden confirmación ---------- */
+  safe('confirm-forms', function () {
+    document.addEventListener('submit', function (e) {
+      var form = e.target.closest('form[data-confirm]');
+      if (!form) return;
+      if (!window.confirm(form.getAttribute('data-confirm'))) {
+        e.preventDefault();
+      }
+    }, true);
+  });
+
   /* ---------- progreso de lectura ---------- */
   safe('progress', function () {
     var bar = $('#read-progress');

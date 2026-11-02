@@ -65,7 +65,11 @@ check("escritorio en español", "lunes" in desk or "martes" in desk or "miércol
       or "jueves" in desk or "viernes" in desk or "sábado" in desk or "domingo" in desk)
 check("escritorio sin <no value>", "<no value>" not in desk)
 stU, _, deskU = get("/escritorio?unread=1")
-check("escritorio filtra por no leídas", 'Solo sin leer' in deskU or 'Ver todo' in deskU)
+check("escritorio filtra por no leídas", 'aria-pressed="true"' in deskU and 'Ver todas' in deskU)
+check("escritorio tiene botón de marcar todo leído", 'data-action="mark-all"' in deskU)
+check("escritorio usa botones de icono", 'class="iconbtn' in desk)
+check("feeds permite agregar", 'action="/feeds/add"' in get("/feeds")[2])
+check("feeds permite quitar", 'action="/feeds/remove"' in get("/feeds")[2])
 check("escritorio linkea cargar más", 'Cargar más' in desk or 'Cargar más' in deskU)
 st2, _, desk404 = get("/escritorio?cat=noexiste")
 check("escritorio con categoría inválida da 404", st2 == 404, f"(got {st2})")
@@ -152,6 +156,18 @@ check("api/star cross-origin se rechaza", st == 403, f"(got {st})")
 
 st, h, _ = get("/api/translate", method="POST", data={"texts": ["hola"]}, headers={"Origin": "https://evil.example"})
 check("api/translate cross-origin se rechaza", st == 403, f"(got {st})")
+
+st, h, _ = get("/api/mark-all-read", method="POST", data={"scope": "all"}, headers={"Origin": "https://evil.example"})
+check("api/mark-all-read cross-origin se rechaza", st == 403, f"(got {st})")
+
+st, h, _ = get("/api/mark-all-read", method="POST", data={"scope": "nope"})
+check("api/mark-all-read valida el alcance", st == 400, f"(got {st})")
+
+st, h, _ = get("/api/subscribe", method="POST", data={"url": "no-es-una-url"})
+check("api/subscribe valida la URL", st == 400, f"(got {st})")
+
+st, h, _ = get("/api/unsubscribe", method="POST", data={"feed": "abc"})
+check("api/unsubscribe valida el feed", st == 400, f"(got {st})")
 
 st, h, _ = get("/api/read", method="POST", data={"key": "1", "read": False})
 check("api/read con body raro no explota", st in (200, 400, 404), f"(got {st})")

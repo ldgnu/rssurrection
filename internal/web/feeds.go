@@ -34,6 +34,9 @@ func (s *Server) handleFeeds(w http.ResponseWriter, r *http.Request) {
 
 	subs, err := s.src.Subscriptions(r.Context())
 	data := feedsData{pageData: s.baseData("Feeds", "feeds"), Sort: sortMode}
+	data.Categories = s.categories(r.Context())
+	data.HasRegional = s.regional != nil && s.regional.Configured()
+	data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(r.Context())
 	if err != nil {
 		data.DiagErr = friendlyError(err)
 		data.DiagKind = freshrss.Kind(err)
@@ -114,6 +117,62 @@ func (s *Server) handleRenameFeed(w http.ResponseWriter, r *http.Request) {
 	}
 	s.invalidateTags()
 	http.Redirect(w, r, "/feeds?sort="+sortMode+"&ok=1", http.StatusSeeOther)
+}
+
+// handleAddFeed subscribes to a new feed from the Feeds page (no JS needed).
+func (s *Server) handleAddFeed(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.FreshRSS.Configured() {
+		http.Error(w, "freshrss not configured", http.StatusServiceUnavailable)
+		return
+	}
+	if !sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad form", http.StatusBadRequest)
+		return
+	}
+	feedURL := strings.TrimSpace(r.PostFormValue("url"))
+	if feedURL == "" {
+		http.Redirect(w, r, "/feeds?error=url", http.StatusSeeOther)
+		return
+	}
+	if err := s.src.QuickAdd(r.Context(), feedURL); err != nil {
+		s.log.Warn("add feed failed", "kind", freshrss.Kind(err), "error", err)
+		http.Redirect(w, r, "/feeds?error=add", http.StatusSeeOther)
+		return
+	}
+	s.invalidateTags()
+	http.Redirect(w, r, "/feeds?ok=add", http.StatusSeeOther)
+}
+
+// handleRemoveFeed unsubscribes a feed.
+func (s *Server) handleRemoveFeed(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.FreshRSS.Configured() {
+		http.Error(w, "freshrss not configured", http.StatusServiceUnavailable)
+		return
+	}
+	if !sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad form", http.StatusBadRequest)
+		return
+	}
+	id := strings.TrimSpace(r.PostFormValue("id"))
+	if id == "" {
+		http.Redirect(w, r, "/feeds?error=id", http.StatusSeeOther)
+		return
+	}
+	if err := s.src.Unsubscribe(r.Context(), id); err != nil {
+		s.log.Warn("remove feed failed", "kind", freshrss.Kind(err), "error", err)
+		http.Redirect(w, r, "/feeds?error=remove", http.StatusSeeOther)
+		return
+	}
+	s.invalidateTags()
+	http.Redirect(w, r, "/feeds?ok=remove", http.StatusSeeOther)
 }
 
 func (s *Server) renderFeeds(w http.ResponseWriter, r *http.Request, data feedsData) {

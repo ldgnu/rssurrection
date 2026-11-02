@@ -18,7 +18,7 @@
     <a class="desk-brand" href="/escritorio"><span class="wordmark-dot" aria-hidden="true"></span>RSSurrection</a>
 
     <nav aria-label="Principal">
-      <a class="desk-nav-item{{if and (not .Category) (not .Saved)}} is-on{{end}}" href="/escritorio">
+      <a class="desk-nav-item{{if and (eq .Nav "home") (not .Saved)}} is-on{{end}}" href="/escritorio">
         <span class="desk-label">Portada</span>
         {{if .UnreadTotal}}<span class="desk-badge">{{.UnreadTotal}}</span>{{end}}
       </a>
@@ -37,15 +37,43 @@
     </nav>
 
     <div class="desk-rail-foot">
-      <a class="desk-nav-item" href="/ajustes">Ajustes</a>
+      <a class="desk-nav-item{{if eq .Nav "ajustes"}} is-on{{end}}" href="/ajustes">Ajustes</a>
       <a class="desk-nav-item" href="/">Versión móvil</a>
       <p class="desk-version">{{if .Version}}{{.Version}}{{end}}</p>
     </div>
   </aside>
 
   <main id="main">
+  <div class="desk-mobile-bar">
+    <a class="desk-back" href="{{if .BackHref}}{{.BackHref}}{{else}}/escritorio{{end}}" aria-label="Volver">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 19l-7-7 7-7"/></svg>
+    </a>
+    <span class="desk-mobile-title">{{if .Category}}{{.Category}}{{else}}{{.Title}}{{end}}</span>
+    <a class="desk-back" href="/" aria-label="Portada">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg>
+    </a>
+  </div>
   {{template "content" .}}
   </main>
+
+  <nav class="tabbar desk-dock" aria-label="Principal">
+    <a class="tab{{if and (eq .Nav "home") (not .Saved)}} is-on{{end}}" href="/escritorio">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h7v13H4zM13 5.5h7v8h-7z"/></svg>
+      <span>Portada</span>
+    </a>
+    <a class="tab{{if .Saved}} is-on{{end}}" href="/escritorio/guardados">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16l-6-4.5L6 20z"/></svg>
+      <span>Guardados</span>
+    </a>
+    <a class="tab{{if eq .Nav "feeds"}} is-on{{end}}" href="/feeds">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.4" fill="currentColor"/></svg>
+      <span>Feeds</span>
+    </a>
+    <a class="tab{{if eq .Nav "ajustes"}} is-on{{end}}" href="/ajustes">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M4 12h2M18 12h2M12 4v2M12 18v2"/></svg>
+      <span>Ajustes</span>
+    </a>
+  </nav>
 </div>
 </body>
 </html>{{end}}
