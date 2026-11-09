@@ -53,6 +53,18 @@ Front (CSS/JS/plantillas) y dos campos nuevos en el modelo de la vista:
   baja, verificando que la cuenta quedara como estaba. Etiquetas probadas
   sobre una nota real (agregar, ver, quitar).
 
+## Temas (Etapa 13)
+
+- El tema pinta **solo la interfaz**: fondos, barras, dock, botones, tipografía
+  y el lector. Las noticias no cambian: las fotos no llevan filtro (antes el
+  sepia las teñía y el alto contraste las pasaba a gris), el velo sobre la foto
+  es siempre negro y los titulares de las tarjetas son siempre blancos.
+- Siete temas: Auto, Claro, Sepia, Alto contraste, **Nord**, **Solarized**
+  (claro) y **Gruvbox** (oscuro). Los tres nuevos usan las paletas oficiales de
+  esos proyectos, con contraste AA sobre su fondo.
+- Cada botón del selector lleva una muestra del color de acento del tema.
+- `scripts/e2e.py` verifica que la foto y el titular no cambien entre temas.
+
 ## Gestos y lectura continua (Etapa 12)
 
 - **Deslizar de costado** en la vista de una por pantalla pasa a la nota

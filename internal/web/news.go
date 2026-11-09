@@ -535,10 +535,13 @@ func compactCount(n int) string {
 // readingMinutes estimates how long the piece takes at a relaxed pace.
 func readingMinutes(html string) int {
 	words := len(strings.Fields(htmlsafe.Text(html)))
-	if words < 120 {
+	if words == 0 {
 		return 0
 	}
 	m := (words + 199) / 200
+	if m < 1 {
+		m = 1
+	}
 	if m > 60 {
 		m = 60
 	}

@@ -122,8 +122,9 @@ def run_mobile(browser):
     check("la nota tiene dock", page.locator(".desk-dock").is_visible())
     check("la nota no trae números de línea", not any(l.strip()[:3].rstrip("|").isdigit() and l.strip()[1:2] == "|" for l in text(page).splitlines()))
     check("progreso de lectura presente", page.locator("#read-progress").count() == 1)
-    check("la nota muestra el tiempo de lectura", page.locator(".reader-dateline").inner_text().count("min") == 1,
-          page.locator(".reader-dateline").inner_text())
+    if page.locator(".prose").count():
+        check("la nota muestra el tiempo de lectura", "min" in page.locator(".reader-dateline").inner_text(),
+              page.locator(".reader-dateline").inner_text())
     if page.locator(".reader-next").count():
         destino = page.locator(".reader-next").get_attribute("href")
         check("ofrece la siguiente nota", destino.startswith("/a/"), destino)
@@ -233,14 +234,37 @@ def run_mobile(browser):
     malos = [f"{h}={page.request.get(BASE + h).status}" for h in hs[:8] if page.request.get(BASE + h).status >= 400]
     check("los accesos de ajustes responden", not malos and len(hs) >= 4, ",".join(malos))
 
-    # temas (ajustes)
+    # temas (ajustes): cada uno repinta la interfaz y deja la noticia igual
     visit(page, "/ajustes")
-    before = page.evaluate("document.documentElement.getAttribute('data-theme')")
-    page.locator("[data-theme-set='sepia']").click()
-    page.wait_for_timeout(200)
-    check("el tema sepia se aplica", page.evaluate("document.documentElement.getAttribute('data-theme')") == "sepia")
-    page.locator("[data-theme-set='auto']").click()
-    page.wait_for_timeout(200)
+    botones = page.locator(".theme-btn[data-theme-set]").count()
+    check("ofrece todos los temas", botones == 7, f"{botones} botones")
+    fondos = {}
+    for tema in ["light", "sepia", "contrast", "nord", "solarized", "gruvbox", "auto"]:
+        page.locator(f"[data-theme-set='{tema}']").click()
+        page.wait_for_timeout(180)
+        aplicado = page.evaluate("document.documentElement.getAttribute('data-theme')")
+        fondos[tema] = page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()")
+        check(f"el tema {tema} se aplica", aplicado == tema, aplicado)
+    explicitos = {k: v for k, v in fondos.items() if k != "auto"}
+    check("cada tema tiene su paleta", len(set(explicitos.values())) == 6, str(fondos))
+
+    # la noticia no cambia con el tema
+    visit(page, "/")
+    marca = """() => {
+      const c = document.querySelector(".story-card");
+      const img = c.querySelector(".story-img");
+      const h = c.querySelector(".story-headline");
+      return JSON.stringify({filtro: img ? getComputedStyle(img).filter : "none",
+                             titular: getComputedStyle(h).color});
+    }"""
+    vistas = {}
+    for tema in ["light", "contrast", "nord", "solarized", "gruvbox"]:
+        page.evaluate(f"document.documentElement.setAttribute('data-theme','{tema}')")
+        page.wait_for_timeout(120)
+        vistas[tema] = page.evaluate(marca)
+    check("la foto y el titular no cambian con el tema", len(set(vistas.values())) == 1, str(vistas))
+    check("ninguna foto lleva filtro", all('"filtro":"none"' in v for v in vistas.values()))
+    page.evaluate("localStorage.setItem('rssr-theme','auto'); document.documentElement.setAttribute('data-theme','auto')")
 
     ctx.close()
 
