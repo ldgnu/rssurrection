@@ -8,6 +8,7 @@ Recorre todas las pantallas, toca los botones y verifica que cada uno haga lo
 suyo. Las acciones que escriben en FreshRSS se prueban y se revierten; las
 destructivas (marcar todo leído, borrar un feed) no se ejecutan.
 """
+import json
 import sys
 import time
 
@@ -27,6 +28,15 @@ SWIPE_JS = """() => {
     fire("touchstart", x0);
     for (let i = 1; i <= steps; i++) fire("touchmove", x0 + (dx * i / steps));
     fire("touchend", x0 + dx);
+  };
+  window.__swipeV = function (dy, steps) {
+    const x = 200, y0 = 300;
+    const mk = (y) => new Touch({identifier: 1, target: document.body, clientX: x, clientY: y});
+    const fire = (t, y) => document.dispatchEvent(new TouchEvent(t, {
+      touches: t === "touchend" ? [] : [mk(y)], changedTouches: [mk(y)], bubbles: true, cancelable: true }));
+    fire("touchstart", y0);
+    for (let i = 1; i <= steps; i++) fire("touchmove", y0 + (dy * i / steps));
+    fire("touchend", y0 + dy);
   };
   return true;
 }"""
@@ -102,6 +112,21 @@ def run_mobile(browser):
     idx = page.evaluate("Math.round(document.querySelector('#stream').scrollTop / window.innerHeight)")
     check("deslizar a la derecha vuelve", idx == 0, f"idx={idx}")
     check("el gesto no abre el menú", not page.evaluate("document.body.classList.contains('drawer-open')"))
+
+    # deslizar hacia abajo marca como leída (sin cambiar de nota)
+    page.evaluate("() => document.querySelector('#stream').scrollTo({top: window.innerHeight, behavior: 'auto'})")
+    page.wait_for_timeout(400)
+    key2 = page.evaluate("document.querySelectorAll('.story-link')[1].getAttribute('data-key')")
+    estaba_leida = page.evaluate("document.querySelectorAll('.story-card')[1].classList.contains('is-read')")
+    page.evaluate("() => window.__swipeV(130, 8)")
+    page.wait_for_timeout(1100)
+    quedo_leida = page.evaluate("document.querySelectorAll('.story-card')[1].classList.contains('is-read')")
+    check("deslizar hacia abajo marca como leída", quedo_leida and not estaba_leida, f"antes={estaba_leida} ahora={quedo_leida}")
+    check("el desliz vertical no cambia de nota",
+          page.evaluate("Math.round(document.querySelector('#stream').scrollTop / window.innerHeight)") == 1)
+    if not estaba_leida:
+        page.request.post(BASE + "/api/read", data=json.dumps({"key": key2, "read": False}),
+                          headers={"Content-Type": "application/json"})
 
     # hoja de secciones
     page.locator(".tab").nth(1).click()

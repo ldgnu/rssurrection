@@ -688,6 +688,15 @@
       dragCard = null;
       if (card) { card.style.transition = ''; card.style.transform = ''; }
 
+      // Desliz corto hacia abajo: marcar como leída. Tiene que ser vertical,
+      // no mover el scroll (si no, sería pasar de nota) y no ser el tirón de
+      // actualizar del principio de todo.
+      if (fullView() && maxDy >= 60 && maxDy <= 300 && maxDy > Math.abs(maxDx) * 1.5 && stream.scrollTop > 2) {
+        var idx = current();
+        setTimeout(function () { marcarLeida(idx); }, 260);
+        return;
+      }
+
       if (Math.abs(maxDx) < 40) return;
       if (Math.abs(maxDx) < Math.abs(maxDy) * 1.15) return;
       suppressClickUntil = Date.now() + 450;
@@ -708,6 +717,25 @@
       } else {
         drawer.open();
       }
+    }
+
+    // marcarLeida aplica el desliz hacia abajo: sólo si el gesto no cambió de
+    // nota (el scroll sigue en la misma tarjeta).
+    function marcarLeida(idx) {
+      if (current() !== idx) return;
+      var card = cards()[idx];
+      if (!card || card.classList.contains('is-read')) return;
+      var link = card.querySelector('.story-link');
+      var key = link ? link.getAttribute('data-key') : '';
+      if (!key) return;
+      fetch('/api/read', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: key, read: true })
+      }).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        card.classList.add('is-read');
+        toast('Marcada como leída');
+      }).catch(function () { toast('No se pudo marcar'); });
     }
 
     // flip cambia de nota con un deslizamiento lateral: la que sale se va,
