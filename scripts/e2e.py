@@ -84,6 +84,16 @@ def run_mobile(browser):
     check("portada carga", page.locator(".story-card").count() > 0)
     check("portada arranca en una por pantalla", page.locator("#stream[data-view='full']").count() == 1)
     check("dock visible", page.locator(".tabbar").is_visible())
+    page.wait_for_timeout(1500)
+    check("ninguna tarjeta queda con la foto rota", page.evaluate("""() => {
+      const imgs = [...document.querySelectorAll(".story-card .story-img")];
+      return imgs.length > 0 && imgs.every(i => !i.complete || i.naturalWidth > 0);
+    }"""))
+    check("las fotos chicas no se estiran", page.evaluate("""() => {
+      const chicas = [...document.querySelectorAll(".story-img")].filter(i => i.naturalWidth > 0 && i.naturalWidth < innerWidth * 0.8);
+      const conRelleno = chicas.filter(i => i.classList.contains("is-contain") && i.parentNode.querySelector(".story-fill"));
+      return chicas.length === 0 || conRelleno.length === chicas.length;
+    }"""))
     check("el botón de vista no tapa el corazón", page.evaluate("""() => {
       const a = document.querySelector(".view-fab"), b = document.querySelector(".card-like");
       if (!a || !b) return false;

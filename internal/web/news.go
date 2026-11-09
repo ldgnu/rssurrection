@@ -106,12 +106,13 @@ func (s *Server) buildArticles(items []freshrss.Item) []articleView {
 		if u, err := url.Parse(a.Link); err == nil {
 			v.Domain = strings.TrimPrefix(u.Host, "www.")
 		}
-		v.ImageURL = s.imageURL(a.ImageURL)
-		v.ImageCard = s.imageURLWidth(a.ImageURL, 640)
-		v.ImageHero = s.imageURLWidth(a.ImageURL, 1200)
+		img := resolveMediaURL(a.ImageURL, a.Link)
+		v.ImageURL = s.imageURL(img)
+		v.ImageCard = s.imageURLWidth(img, 800)
+		v.ImageHero = s.imageURLWidth(img, 1440)
 		if v.ImageURL == "" && a.Link != "" {
-			v.OGImage = s.ogURLWidth(a.Link, 640)
-			v.OGHero = s.ogURLWidth(a.Link, 1200)
+			v.OGImage = s.ogURLWidth(a.Link, 800)
+			v.OGHero = s.ogURLWidth(a.Link, 1440)
 		}
 		if len(out) < 3 {
 			v.Priority = true
@@ -816,12 +817,12 @@ func (s *Server) handleArticle(w http.ResponseWriter, r *http.Request) {
 		Starred:   a.Starred,
 		Labels:    a.Categories,
 		ImageURL:  s.imageURL(a.ImageURL),
-		ImageCard: s.imageURLWidth(a.ImageURL, 640),
-		ImageHero: s.imageURLWidth(a.ImageURL, 1200),
+		ImageCard: s.imageURLWidth(a.ImageURL, 800),
+		ImageHero: s.imageURLWidth(a.ImageURL, 1440),
 	}
 	if v.ImageURL == "" && a.Link != "" {
-		v.OGImage = s.ogURLWidth(a.Link, 640)
-		v.OGHero = s.ogURLWidth(a.Link, 1200)
+		v.OGImage = s.ogURLWidth(a.Link, 800)
+		v.OGHero = s.ogURLWidth(a.Link, 1440)
 	}
 	if u, perr := url.Parse(a.Link); perr == nil {
 		v.Domain = strings.TrimPrefix(u.Host, "www.")

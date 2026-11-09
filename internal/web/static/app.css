@@ -105,7 +105,22 @@ body.is-stream main#main { flex: 1 1 auto; height: 100dvh; min-height: 0; overfl
   background: var(--bg);
 }
 .story-link { position: absolute; inset: 0; display: block; color: var(--news-ink); }
-.story-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.story-img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block;
+  /* El encuadre tira un poco hacia arriba: las caras y los sujetos suelen
+     estar en el tercio superior y con el centro pelado quedaban cortados. */
+  object-position: center 32%;
+}
+/* Relleno para fotos chicas: la misma imagen desenfocada detrás, así no se
+   estira ni queda con barras. */
+.story-fill {
+  position: absolute; inset: -20px;
+  background-size: cover; background-position: center;
+  filter: blur(24px) brightness(.62) saturate(1.1);
+}
+.story-img.is-contain { object-fit: contain; }
+
 .story-scrim {
   position: absolute; inset: 0;
   background: linear-gradient(to top, rgba(28,16,10,.94) 0%, rgba(28,16,10,.62) 34%, rgba(28,16,10,.16) 62%, rgba(28,16,10,.02) 100%);

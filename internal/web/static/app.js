@@ -789,6 +789,57 @@
     });
   });
 
+  /* ---------- fotos que no llegan ---------- */
+  safe('img-fallback', function () {
+    // Si la imagen del feed (o el og:image) no existe, la tarjeta se vuelve de
+    // tipografía en vez de quedar un hueco vacío.
+    function aTipografica(img) {
+      var card = img.parentNode ? img.parentNode.closest('.story-card') : null;
+      if (!card || card.classList.contains('story-plain')) return;
+      card.classList.add('story-plain');
+      if (img.parentNode) img.parentNode.removeChild(img);
+    }
+    // Una foto más chica que la pantalla se estira y se ve blanda: se muestra
+    // entera, con la misma imagen desenfocada de fondo.
+    function ajustarNitidez(img) {
+      if (!img.naturalWidth) return;
+      var card = img.parentNode ? img.parentNode.closest('.story-card') : null;
+      if (!card || card.querySelector('.story-fill')) return;
+      var necesario = window.innerWidth * Math.min(window.devicePixelRatio || 1, 3) * 0.8;
+      if (img.naturalWidth >= necesario) return;
+      var fill = document.createElement('div');
+      fill.className = 'story-fill';
+      fill.setAttribute('aria-hidden', 'true');
+      fill.style.backgroundImage = 'url("' + (img.currentSrc || img.src) + '")';
+      // La foto vive dentro del enlace que cubre la tarjeta: el relleno va ahí.
+      img.parentNode.insertBefore(fill, img);
+      img.classList.add('is-contain');
+    }
+
+    Array.prototype.forEach.call(document.querySelectorAll('.story-card .story-img'), function (img) {
+      if (img.complete && img.naturalWidth === 0) { aTipografica(img); return; }
+      img.addEventListener('error', function () { aTipografica(img); });
+      if (img.complete) { ajustarNitidez(img); } else { img.addEventListener('load', function () { ajustarNitidez(img); }); }
+    });
+  });
+
+  /* ---------- adelantar las fotos siguientes ---------- */
+  safe('img-warm', function () {
+    var stream = $('#stream');
+    if (!stream) return;
+    function calentar() {
+      Array.prototype.slice.call(stream.querySelectorAll('.story-card .story-img'), 0, 8).forEach(function (img) {
+        var src = img.getAttribute('src');
+        if (!src || img.dataset.warm) return;
+        img.dataset.warm = '1';
+        var pre = new Image();
+        pre.decoding = 'async';
+        pre.src = src;
+      });
+    }
+    setTimeout(calentar, 900);
+  });
+
   /* ---------- escuchar la nota ---------- */
   safe('listen', function () {
     var btn = document.querySelector('[data-action="listen"]');
