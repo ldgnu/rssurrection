@@ -256,6 +256,8 @@ if art:
     check("la nota tiene etiquetas", 'id="label-form"' in page)
     check("la nota tiene dock o barra para volver", 'desk-dock' in page or 'desk-mobile-bar' in page)
     check("la nota trae progreso de lectura", 'read-progress' in page)
+    check("las fotos de la nota pasan por el proxy", 'src="http' not in page.split('class=\"prose\"')[1][:4000] if 'class="prose"' in page else True)
+    check("la nota no trae números de línea", not any(l.strip().rstrip("|").isdigit() and "|" in l for l in page.splitlines()))
 
 print(json.dumps({
     "ok": len(oks),

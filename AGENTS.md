@@ -33,5 +33,17 @@ verdad. Sin frameworks de frontend.
 
 ```sh
 gofmt -l . && go vet ./... && go test ./... && go test -race ./...
+
+# HTTP y contratos (sin navegador)
+python3 scripts/verify.py http://127.0.0.1:8099
+python3 scripts/verify_auth.py http://127.0.0.1:8098 usuario clave
+
+# Navegador real: recorre pantallas y toca los botones
+./.venv-e2e/bin/python scripts/e2e.py http://127.0.0.1:8099
+
 docker compose up -d --build && curl -fsS localhost:8080/healthz
 ```
+
+Nada se publica sin `verify.py` y `e2e.py` en verde: el e2e fue el que
+encontró que el lector no cargaba `app.js` y que una plantilla había quedado
+con números de línea.

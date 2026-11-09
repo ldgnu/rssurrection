@@ -375,6 +375,23 @@ func (p *Proxy) fetch(raw string) ([]byte, string, error) {
 	return data, ctype, nil
 }
 
+// writePixel answers with a 1x1 transparent PNG.
+func writePixel(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	_, _ = w.Write(pixelPNG)
+}
+
+var pixelPNG = []byte{
+	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+	0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+	0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00,
+	0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+	0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49,
+	0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+}
+
 func writeImage(w http.ResponseWriter, e entry) {
 	w.Header().Set("Content-Type", e.ctype)
 	w.Header().Set("Content-Length", itoa(len(e.data)))
@@ -435,7 +452,9 @@ func (p *Proxy) HandleOpenGraph(w http.ResponseWriter, r *http.Request) {
 	}
 	found, err := p.openGraphImage(base)
 	if err != nil || found == "" {
-		http.Error(w, "no preview image", http.StatusNotFound)
+		// Un <img> con 404 muestra el icono de imagen rota. Mejor un píxel
+		// transparente: la tarjeta queda con su color de fondo y prolija.
+		writePixel(w)
 		return
 	}
 	p.cachePut(cacheKey, entry{data: []byte(found), ctype: "text/plain"})

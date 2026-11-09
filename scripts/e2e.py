@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Prueba de punta a punta de RSSurrection en un navegador real.
+
+Uso:
+    ./.venv-e2e/bin/python scripts/e2e.py [http://127.0.0.1:8099]
+
+Recorre todas las pantallas, toca los botones y verifica que cada uno haga lo
+suyo. Las acciones que escriben en FreshRSS se prueban y se revierten; las
+destructivas (marcar todo leído, borrar un feed) no se ejecutan.
+"""
+import sys
+import time
+
+from playwright.sync_api import sync_playwright
+
+BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8099").rstrip("/")
+IPHONE = {"viewport": {"width": 393, "height": 852}, "device_scale_factor": 2, "is_mobile": True, "has_touch": True}
+DESK = {"viewport": {"width": 1440, "height": 900}}
+
+results = []
+errors_js = []
+
+
+def check(name, ok, detail=""):
+    results.append((name, bool(ok), detail))
+    print(("  ok  " if ok else "FALLA ") + name + (f" — {detail}" if detail and not ok else ""))
+
+
+def js_click_key(page, key):
+    page.evaluate("key => document.querySelector(`.card-like[data-key=\"${key}\"]`).click()", key)
+
+
+def visit(page, path, wait=0.35):
+    page.goto(BASE + path, wait_until="domcontentloaded")
+    page.wait_for_timeout(int(wait * 1000))
+
+
+def text(page):
+    return page.inner_text("body")
+
+
+def run_mobile(browser):
+    print("\n== iPhone (393x852) ==")
+    ctx = browser.new_context(**IPHONE)
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errors_js.append(str(e)))
+    page.on("console", lambda m: errors_js.append(m.text) if m.type == "error" else None)
+
+    visit(page, "/")
+    check("portada carga", page.locator(".story-card").count() > 0)
+    check("portada arranca en una por pantalla", page.locator("#stream[data-view='full']").count() == 1)
+    check("dock visible", page.locator(".tabbar").is_visible())
+    check("sin números de línea en el HTML", not any(l.strip().split("|")[0].isdigit() and "|" in l for l in text(page).splitlines()[:400]))
+
+    # el botón de grilla lleva al mosaico
+    page.locator(".view-fab").click()
+    page.wait_for_load_state("domcontentloaded")
+    check("botón de grilla abre el mosaico", "v=mosaic" in page.url and page.locator(".fib-cards").count() > 0)
+    check("mosaico tiene 3 tarjetas por página", page.locator(".fib-page").first.locator(".story-card").count() == 3)
+    page.locator(".feed-view").click()
+    page.wait_for_load_state("domcontentloaded")
+    check("vuelve a una por pantalla", "v=mosaic" not in page.url)
+
+    # hoja de secciones
+    page.locator(".tab").nth(1).click()
+    page.wait_for_timeout(350)
+    check("el botón Secciones abre la hoja", page.locator("#sheet.is-open").count() == 1)
+    check("la hoja queda arriba del velo", page.evaluate("getComputedStyle(document.querySelector('#sheet')).zIndex") == "48")
+    items = page.locator("#sheet .sheet-item").count()
+    check("la hoja lista las opciones", items >= 6, f"({items})")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(250)
+    check("Escape cierra la hoja", page.locator("#sheet.is-open").count() == 0)
+
+    # guardar / quitar de una tarjeta, sea cual sea el estado previo
+    key = page.evaluate("document.querySelector('.story-link').getAttribute('data-key')")
+    was_starred = page.evaluate("document.querySelector('.card-like').getAttribute('data-starred')") == "1"
+    with page.expect_response(lambda r: "/api/star" in r.url) as saved:
+        page.evaluate("document.querySelector('.card-like').click()")
+    check("el corazón responde", saved.value.ok)
+    visit(page, "/guardados", 0.9)
+    presente = page.locator(f'[data-key="{key}"]').count() > 0
+    check("guardados refleja el cambio", presente != was_starred, f"key={key} antes={was_starred} ahora={presente}")
+    # dejarlo como estaba
+    if presente:
+        with page.expect_response(lambda r: "/api/star" in r.url) as unsaved:
+            js_click_key(page, key)
+        check("se puede quitar de guardados", unsaved.value.ok)
+        visit(page, "/guardados", 0.9)
+        check("ya no está en guardados", page.locator(f'[data-key="{key}"]').count() == 0)
+
+    # abrir la nota
+    visit(page, f"/a/{key}")
+    check("la nota abre", page.locator(".reader-title").count() == 1)
+    check("la nota tiene barra para volver", page.locator(".desk-mobile-bar").is_visible())
+    check("la nota tiene dock", page.locator(".desk-dock").is_visible())
+    check("la nota no trae números de línea", not any(l.strip()[:3].rstrip("|").isdigit() and l.strip()[1:2] == "|" for l in text(page).splitlines()))
+    check("progreso de lectura presente", page.locator("#read-progress").count() == 1)
+
+    # hoja de la nota
+    page.locator(".fab").click()
+    page.wait_for_timeout(350)
+    check("el FAB abre las opciones de la nota", page.locator("#sheet.is-open").count() == 1)
+    check("la hoja tiene etiquetas", page.locator("#label-form").count() == 1)
+    page.locator(".sheet-fonts [data-font='2']").click()
+    page.wait_for_timeout(200)
+    check("el tamaño de letra cambia", page.evaluate("document.body.getAttribute('data-font')") == "2")
+    page.locator(".sheet-fonts [data-font='1']").click()
+    page.keyboard.press("Escape")
+
+    # etiqueta: agregar y quitar
+    page.locator(".fab").click()
+    page.wait_for_timeout(300)
+    page.fill("#label-form input", "e2e-prueba")
+    with page.expect_response(lambda r: "/api/label" in r.url) as lab:
+        page.evaluate("document.querySelector('#label-form button').click()")
+    check("agrega una etiqueta", lab.value.ok)
+    page.wait_for_load_state("domcontentloaded")
+    page.wait_for_timeout(600)
+    check("la etiqueta se ve en la nota", "e2e-prueba" in text(page))
+    with page.expect_response(lambda r: "/api/label" in r.url) as unlab:
+        page.evaluate("""() => document.querySelector('[data-action="unlabel"][data-label="e2e-prueba"]').click()""")
+    check("quita la etiqueta", unlab.value.ok)
+    page.wait_for_timeout(700)
+    check("la etiqueta desapareció", "e2e-prueba" not in text(page))
+
+    # volver
+    page.locator(".desk-back").first.click()
+    page.wait_for_load_state("domcontentloaded")
+    check("la flecha vuelve", "/a/" not in page.url)
+
+    # resto de pantallas
+    for path, marker, name in [
+        ("/feeds", ".feeds-add", "Feeds"),
+        ("/ajustes", ".theme-picker", "Ajustes"),
+        ("/categorias", ".cat-list", "Categorías"),
+        ("/menu", ".set-row", "Menú sin JS"),
+        ("/diag", "table", "Diagnóstico"),
+        ("/descubrir", ".disc-search", "Buscar fuentes"),
+        ("/escritorio", ".desk-grid", "Escritorio"),
+    ]:
+        visit(page, path, 0.6)
+        check(f"{name} carga", page.locator(marker).count() > 0, path)
+
+    # buscador de fuentes
+    visit(page, "/descubrir")
+    page.fill(".disc-search input", "linux")
+    page.locator(".disc-search button[type=submit]").click()
+    page.wait_for_load_state("domcontentloaded")
+    check("buscar fuentes devuelve resultados", page.locator(".disc-row").count() > 3)
+    check("buscar fuentes ofrece feeds por tema", "Google News" in text(page))
+
+    # temas (ajustes)
+    visit(page, "/ajustes")
+    before = page.evaluate("document.documentElement.getAttribute('data-theme')")
+    page.locator("[data-theme-set='sepia']").click()
+    page.wait_for_timeout(200)
+    check("el tema sepia se aplica", page.evaluate("document.documentElement.getAttribute('data-theme')") == "sepia")
+    page.locator("[data-theme-set='auto']").click()
+    page.wait_for_timeout(200)
+
+    ctx.close()
+
+
+def run_desktop(browser):
+    print("\n== Escritorio (1440x900) ==")
+    ctx = browser.new_context(**DESK)
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errors_js.append(str(e)))
+
+    visit(page, "/escritorio", 0.8)
+    check("escritorio carga la portada", page.locator(".desk-hero-title").count() == 1)
+    check("barra lateral con secciones", page.locator(".desk-rail .desk-nav-item").count() > 5)
+    check("iconos en la barra", page.locator(".iconbtn").count() >= 3)
+
+    rows_before = page.locator(".dcard").count()
+    page.locator(".iconbtn[aria-pressed]").click()
+    page.wait_for_load_state("domcontentloaded")
+    check("el filtro de no leídas cambia la vista", "unread=1" in page.url)
+
+    visit(page, "/escritorio", 0.8)
+    page.locator(".desk-rail a", has_text="Buscar fuentes").click()
+    page.wait_for_load_state("domcontentloaded")
+    check("la barra lateral navega", "/descubrir" in page.url)
+
+    visit(page, "/escritorio", 0.8)
+    page.locator(".desk-hero-link").click()
+    page.wait_for_load_state("domcontentloaded")
+    check("abre la nota desde el hero", "/a/" in page.url)
+    check("la nota en escritorio conserva la barra lateral", page.locator(".desk-rail").is_visible())
+    check("la nota en escritorio no tiene dock", not page.locator(".desk-dock").is_visible())
+
+    visit(page, "/feeds", 0.8)
+    check("feeds tiene alta de feed", page.locator(".feeds-add").count() == 1)
+    check("feeds tiene botón de quitar", page.locator(".feed-remove").count() > 10)
+
+    ctx.close()
+
+
+def launch(pw):
+    """Usa el Chromium del sistema si está; si no, el que trae Playwright."""
+    import os
+    for path in ("/usr/bin/chromium-browser", "/usr/bin/chromium", "/snap/bin/chromium"):
+        if os.path.exists(path):
+            try:
+                return pw.chromium.launch(executable_path=path)
+            except Exception:
+                continue
+    return pw.chromium.launch()
+
+
+def main():
+    with sync_playwright() as pw:
+        browser = launch(pw)
+        run_mobile(browser)
+        run_desktop(browser)
+        browser.close()
+
+    fails = [r for r in results if not r[1]]
+    if errors_js:
+        print("\nErrores de JavaScript:")
+        for e in dict.fromkeys(errors_js):
+            print("  ·", e[:160])
+    print(f"\n{len(results) - len(fails)}/{len(results)} chequeos ok")
+    if fails:
+        print("Fallaron:")
+        for name, _, detail in fails:
+            print(f"  · {name} {detail}")
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == "__main__":
+    main()

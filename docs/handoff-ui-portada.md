@@ -53,6 +53,18 @@ Front (CSS/JS/plantillas) y dos campos nuevos en el modelo de la vista:
   baja, verificando que la cuenta quedara como estaba. Etiquetas probadas
   sobre una nota real (agregar, ver, quitar).
 
+## Testing (Etapa 11)
+
+- `scripts/verify.py`: 144 chequeos HTTP (rutas, estáticos, APIs, guards).
+- `scripts/e2e.py`: 48 chequeos en Chromium real (iPhone 393 y escritorio
+  1440), toca botones: dock, hoja de secciones, toggle de vistas, corazón,
+  etiquetas, tipografía, temas, buscador, barra lateral.
+- Necesita Playwright: `python3 -m venv .venv-e2e && ./.venv-e2e/bin/pip install playwright && ./.venv-e2e/bin/playwright install chromium`.
+- Bugs que encontró y quedaron corregidos: el armazón de escritorio no cargaba
+  `app.js` (sin hojas, sin etiquetas, sin temas), `article.html` tenía números
+  de línea pegados, las imágenes dentro del cuerpo no pasaban por el proxy
+  (el CSP las bloqueaba) y los 404 de `og:image` rompían las tarjetas.
+
 ## Buscador de fuentes (Etapa 10)
 
 - `GET /descubrir?q=` — catálogo embebido (`internal/discover/catalog.json`,

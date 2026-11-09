@@ -514,6 +514,30 @@ func (s *Server) renderFeedAs(w http.ResponseWriter, r *http.Request, stream fre
 	s.render(w, r, http.StatusOK, tpl, data)
 }
 
+// resolveMediaURL turns a relative image inside an article into an absolute
+// one, using the article link as the base.
+func resolveMediaURL(src, articleLink string) string {
+	src = strings.TrimSpace(src)
+	if src == "" || strings.HasPrefix(src, "data:") {
+		return ""
+	}
+	u, err := url.Parse(src)
+	if err != nil {
+		return ""
+	}
+	if u.IsAbs() {
+		if u.Scheme != "http" && u.Scheme != "https" {
+			return ""
+		}
+		return u.String()
+	}
+	base, err := url.Parse(articleLink)
+	if err != nil || base.Host == "" {
+		return ""
+	}
+	return base.ResolveReference(u).String()
+}
+
 // trimLeadingTitle removes a repeated headline at the start of the excerpt.
 // Some feeds (music releases, press wires) start the body with the title,
 // and on the portada that reads as a stutter.
@@ -746,7 +770,15 @@ func (s *Server) handleArticle(w http.ResponseWriter, r *http.Request) {
 		data.Notice = "FreshRSS rechazó el cambio. Probá de nuevo."
 	}
 	data.Article = &v
-	data.Content = template.HTML(htmlsafe.Fragment(a.ContentHTML))
+	body := a.ContentHTML
+	if s.media != nil {
+		// Las fotos que vienen dentro del cuerpo también pasan por el proxy:
+		// el CSP no deja que el navegador las pida al sitio original.
+		body = htmlsafe.RewriteImageSrc(body, func(src string) string {
+			return s.imageURL(resolveMediaURL(src, v.Link))
+		})
+	}
+	data.Content = template.HTML(htmlsafe.Fragment(body))
 	if strings.TrimSpace(a.ContentHTML) == "" {
 		data.DiagErr = "FreshRSS no guardó contenido para este artículo. Abrí el original."
 	}
