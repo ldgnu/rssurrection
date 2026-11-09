@@ -142,6 +142,26 @@ func (p *Proxy) ImageURL(raw string) string {
 	return "/img?u=" + url.QueryEscape(raw) + "&k=" + p.Sign(raw)
 }
 
+// signedWidth binds the width to the signature, so a client cannot ask for
+// arbitrary sizes by editing the query string.
+func (p *Proxy) signedWidth(raw string, width int) string {
+	return p.Sign(raw + "|" + itoa(width))
+}
+
+// ImageURLWidth builds a signed URL that asks the proxy for a resized cover.
+// Width 0 (or an unsupported width) falls back to the original image.
+func (p *Proxy) ImageURLWidth(raw string, width int) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	w := normalizeWidth(width)
+	if w == 0 {
+		return p.ImageURL(raw)
+	}
+	return "/img?u=" + url.QueryEscape(raw) + "&w=" + itoa(w) + "&k=" + p.signedWidth(raw, w)
+}
+
 // OpenGraphURL builds a signed URL that resolves the article's og:image.
 func (p *Proxy) OpenGraphURL(raw string) string {
 	raw = strings.TrimSpace(raw)
@@ -149,6 +169,24 @@ func (p *Proxy) OpenGraphURL(raw string) string {
 		return ""
 	}
 	return "/img/og?u=" + url.QueryEscape(raw) + "&k=" + p.Sign(raw)
+}
+
+func (p *Proxy) ogSignature(raw string, width int) string {
+	return p.Sign("og|" + raw + "|" + itoa(width))
+}
+
+// OpenGraphURLWidth resolves the og:image and hands the browser a resized
+// version of it: those previews are often over a megabyte.
+func (p *Proxy) OpenGraphURLWidth(raw string, width int) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	w := normalizeWidth(width)
+	if w == 0 {
+		return p.OpenGraphURL(raw)
+	}
+	return "/img/og?u=" + url.QueryEscape(raw) + "&w=" + itoa(w) + "&k=" + p.ogSignature(raw, w)
 }
 
 func validTarget(raw string) (*url.URL, error) {
@@ -224,10 +262,30 @@ func (p *Proxy) Warm(rawURLs []string) {
 	}
 }
 
-// HandleImage serves /img.
+// HandleImage serves /img, optionally resized to ?w= (a signed width).
 func (p *Proxy) HandleImage(w http.ResponseWriter, r *http.Request) {
 	raw := r.URL.Query().Get("u")
-	if raw == "" || !p.valid(raw, r.URL.Query().Get("k")) {
+	if raw == "" {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	width := 0
+	if ws := r.URL.Query().Get("w"); ws != "" {
+		n, err := parseSmallInt(ws)
+		if err != nil {
+			http.Error(w, "bad width", http.StatusBadRequest)
+			return
+		}
+		width = normalizeWidth(n)
+		if width == 0 {
+			http.Error(w, "bad width", http.StatusBadRequest)
+			return
+		}
+		if !hmac.Equal([]byte(p.signedWidth(raw, width)), []byte(r.URL.Query().Get("k"))) {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+	} else if !p.valid(raw, r.URL.Query().Get("k")) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
@@ -235,18 +293,48 @@ func (p *Proxy) HandleImage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad target", http.StatusBadRequest)
 		return
 	}
-	if e, ok := p.cacheGet(raw); ok {
+
+	key := raw
+	if width > 0 {
+		key = raw + "|" + itoa(width)
+	}
+	if e, ok := p.cacheGet(key); ok {
 		writeImage(w, e)
 		return
 	}
+
+	// The original is cached once; each width is cached on top of it.
 	data, ctype, err := p.fetch(raw)
 	if err != nil {
 		http.Error(w, "cannot fetch image", http.StatusBadGateway)
 		return
 	}
+	p.cachePut(raw, entry{data: data, ctype: ctype})
+
+	if width > 0 {
+		if small, ct, ok := resize(data, width); ok {
+			data, ctype = small, ct
+		}
+	}
 	e := entry{data: data, ctype: ctype}
-	p.cachePut(raw, e)
+	p.cachePut(key, e)
 	writeImage(w, e)
+}
+
+// parseSmallInt parses a short decimal without pulling strconv into the hot
+// path with its big error values.
+func parseSmallInt(s string) (int, error) {
+	if len(s) == 0 || len(s) > 4 {
+		return 0, errors.New("bad number")
+	}
+	n := 0
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return 0, errors.New("bad number")
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n, nil
 }
 
 func (p *Proxy) fetch(raw string) ([]byte, string, error) {
@@ -307,7 +395,23 @@ func itoa(n int) string {
 // HandleOpenGraph resolves the article's preview image and redirects to it.
 func (p *Proxy) HandleOpenGraph(w http.ResponseWriter, r *http.Request) {
 	raw := r.URL.Query().Get("u")
-	if raw == "" || !p.valid(raw, r.URL.Query().Get("k")) {
+	if raw == "" {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	width := 0
+	if ws := r.URL.Query().Get("w"); ws != "" {
+		n, err := parseSmallInt(ws)
+		if err != nil || normalizeWidth(n) == 0 {
+			http.Error(w, "bad width", http.StatusBadRequest)
+			return
+		}
+		width = n
+		if !hmac.Equal([]byte(p.ogSignature(raw, width)), []byte(r.URL.Query().Get("k"))) {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+	} else if !p.valid(raw, r.URL.Query().Get("k")) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
@@ -316,8 +420,12 @@ func (p *Proxy) HandleOpenGraph(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad target", http.StatusBadRequest)
 		return
 	}
-	if img, ok := p.cacheGet("og:" + raw); ok {
-		http.Redirect(w, r, p.ImageURL(string(img.data)), http.StatusFound)
+	cacheKey := "og:" + raw
+	if width > 0 {
+		cacheKey += "|" + itoa(width)
+	}
+	if img, ok := p.cacheGet(cacheKey); ok {
+		http.Redirect(w, r, p.imageLink(string(img.data), width), http.StatusFound)
 		return
 	}
 	found, err := p.openGraphImage(base)
@@ -325,8 +433,15 @@ func (p *Proxy) HandleOpenGraph(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no preview image", http.StatusNotFound)
 		return
 	}
-	p.cachePut("og:"+raw, entry{data: []byte(found), ctype: "text/plain"})
-	http.Redirect(w, r, p.ImageURL(found), http.StatusFound)
+	p.cachePut(cacheKey, entry{data: []byte(found), ctype: "text/plain"})
+	http.Redirect(w, r, p.imageLink(found, width), http.StatusFound)
+}
+
+func (p *Proxy) imageLink(raw string, width int) string {
+	if width > 0 {
+		return p.ImageURLWidth(raw, width)
+	}
+	return p.ImageURL(raw)
 }
 
 func (p *Proxy) openGraphImage(base *url.URL) (string, error) {

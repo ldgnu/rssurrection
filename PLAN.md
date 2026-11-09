@@ -36,6 +36,11 @@
   dock según el ancho). `feeds`, `ajustes` y `categorias` también viven dentro
   del armazón. `verify.py`: 113 chequeos.
 
+- **Etapa 9** — portadas livianas: el proxy redimensiona a anchos fijos
+  (320/480/640/800/1000/1200/1600), firma el ancho, comprime a JPEG q78 y
+  decodifica WebP. Las imágenes de `og:image` (a veces de 1 MB) también pasan
+  por el resize. Medido: primera pantalla de 3.4 MB a ~79 KB.
+
 ## Pendiente
 
 - Autenticación propia (cookie `HttpOnly`, `SameSite`, CSRF) antes de exponer

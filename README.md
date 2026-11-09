@@ -38,6 +38,8 @@ Tomadas de una instancia de prueba (contenido público, sin datos personales).
 - Resumen "de qué trata" con IA, sin spoilers (opcional).
 - Temas: auto, claro, sepia y alto contraste.
 - PWA instalable con service worker.
+- Las fotos se sirven redimensionadas y firmadas desde el proxy: la primera
+  pantalla bajó de ~3.4 MB a menos de 100 KB.
 
 ## Requisitos
 

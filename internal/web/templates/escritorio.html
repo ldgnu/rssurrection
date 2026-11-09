@@ -1,7 +1,7 @@
 {{define "dcard"}}<article class="dcard{{if .Read}} is-read{{end}}{{if and (not .ImageURL) (not .OGImage)}} is-plain{{end}}">
   <a class="dcard-link" href="{{if .External}}{{.Href}}{{else}}/a/{{.Key}}{{end}}"{{if .External}} target="_blank" rel="noopener noreferrer"{{end}}>
     {{if or .ImageURL .OGImage}}
-    <img class="dcard-img" src="{{if .ImageURL}}{{.ImageURL}}{{else}}{{.OGImage}}{{end}}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">
+    <img class="dcard-img" src="{{if .ImageCard}}{{.ImageCard}}{{else if .ImageURL}}{{.ImageURL}}{{else}}{{.OGImage}}{{end}}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">
     {{else}}<span class="dcard-img dcard-img-empty" aria-hidden="true"></span>{{end}}
     <p class="dcard-kicker">{{corto .Feed}}</p>
     <h3 class="dcard-title"{{if eq .Lang "en"}} data-tr{{end}}>{{.Title}}</h3>
@@ -54,7 +54,7 @@
 <article class="desk-hero">
   <a class="desk-hero-link" href="{{if $hero.External}}{{$hero.Href}}{{else}}/a/{{$hero.Key}}{{end}}"{{if $hero.External}} target="_blank" rel="noopener noreferrer"{{end}}>
     {{if or $hero.ImageURL $hero.OGImage}}
-    <img class="desk-hero-img" src="{{if $hero.ImageURL}}{{$hero.ImageURL}}{{else}}{{$hero.OGImage}}{{end}}" alt="" referrerpolicy="no-referrer" fetchpriority="high" decoding="async">
+    <img class="desk-hero-img" src="{{if $hero.ImageHero}}{{$hero.ImageHero}}{{else if $hero.ImageURL}}{{$hero.ImageURL}}{{else}}{{$hero.OGHero}}{{end}}" alt="" referrerpolicy="no-referrer" fetchpriority="high" decoding="async">
     {{end}}
     <div class="desk-hero-body">
       <p class="dcard-kicker">{{corto $hero.Feed}}</p>

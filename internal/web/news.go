@@ -32,12 +32,15 @@ type articleView struct {
 	Published   time.Time
 	Excerpt     string
 	ImageURL    string
+	ImageCard   string // same image, resized for a grid card
+	ImageHero   string // same image, resized for the big cover
 	Link        string
 	Domain      string
 	Read        bool
 	Starred     bool
 	AccentClass string // tile-a0 … tile-a7, used when there is no image
 	OGImage     string // lazy og:image fallback, resolved by the server
+	OGHero      string // same fallback, resolved at hero size
 	External    bool   // opens the original site, not the reader
 	Href        string
 	Priority    bool   // first cards load eagerly
@@ -56,11 +59,25 @@ func (s *Server) imageURL(raw string) string {
 	return s.media.ImageURL(raw)
 }
 
+func (s *Server) imageURLWidth(raw string, width int) string {
+	if s.media == nil || raw == "" {
+		return ""
+	}
+	return s.media.ImageURLWidth(raw, width)
+}
+
 func (s *Server) ogURL(raw string) string {
 	if s.media == nil || raw == "" {
 		return ""
 	}
 	return s.media.OpenGraphURL(raw)
+}
+
+func (s *Server) ogURLWidth(raw string, width int) string {
+	if s.media == nil || raw == "" {
+		return ""
+	}
+	return s.media.OpenGraphURLWidth(raw, width)
 }
 
 func (s *Server) buildArticles(items []freshrss.Item) []articleView {
@@ -86,8 +103,11 @@ func (s *Server) buildArticles(items []freshrss.Item) []articleView {
 			v.Domain = strings.TrimPrefix(u.Host, "www.")
 		}
 		v.ImageURL = s.imageURL(a.ImageURL)
+		v.ImageCard = s.imageURLWidth(a.ImageURL, 640)
+		v.ImageHero = s.imageURLWidth(a.ImageURL, 1200)
 		if v.ImageURL == "" && a.Link != "" {
-			v.OGImage = s.ogURL(a.Link)
+			v.OGImage = s.ogURLWidth(a.Link, 640)
+			v.OGHero = s.ogURLWidth(a.Link, 1200)
 		}
 		if len(out) < 3 {
 			v.Priority = true
@@ -692,9 +712,12 @@ func (s *Server) handleArticle(w http.ResponseWriter, r *http.Request) {
 		Read:      a.Read,
 		Starred:   a.Starred,
 		ImageURL:  s.imageURL(a.ImageURL),
+		ImageCard: s.imageURLWidth(a.ImageURL, 640),
+		ImageHero: s.imageURLWidth(a.ImageURL, 1200),
 	}
 	if v.ImageURL == "" && a.Link != "" {
-		v.OGImage = s.ogURL(a.Link)
+		v.OGImage = s.ogURLWidth(a.Link, 640)
+		v.OGHero = s.ogURLWidth(a.Link, 1200)
 	}
 	if u, perr := url.Parse(a.Link); perr == nil {
 		v.Domain = strings.TrimPrefix(u.Host, "www.")

@@ -50,6 +50,20 @@ Front (CSS/JS/plantillas) y dos campos nuevos en el modelo de la vista:
 - Probado de punta a punta con un feed temporal: alta, marcar todo leído y
   baja, verificando que la cuenta quedara como estaba.
 
+## Proxy de imágenes con resize (Etapa 9)
+
+- `/img?u=…&w=640&k=…`: el ancho viaja **firmado** (`Sign(raw + "|" + w)`), así
+  que editar `w` a mano da 400. Solo se aceptan anchos de la lista blanca.
+- `/img/og?u=…&w=640&k=…`: resuelve el `og:image` y redirige a la versión
+  redimensionada.
+- Límites: 36 MP por imagen decodificada (decompression bomb), 6 MiB de
+  descarga, 1600 px de ancho máximo, nunca se agranda.
+- Decodifica JPEG, PNG, GIF y WebP (`golang.org/x/image/webp`), re-encodea a
+  JPEG q78 sobre fondo blanco (las PNG con transparencia no quedan negras).
+- Caché en memoria por `raw` y por `raw|w`, TTL 6 h.
+- Tests nuevos: `internal/media/resize_test.go` (escala, no agranda, rechaza
+  basura, firma del ancho, manipulación del query).
+
 ## Para hacker-agent
 
 Revisar, en este orden:

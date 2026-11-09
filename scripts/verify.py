@@ -6,6 +6,7 @@ No toca datos: el único POST que escribe (star/unstar) restaura el estado.
 """
 import json
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -97,8 +98,26 @@ for href in sorted(hrefs):
         continue
     st2, _, _ = get(href)
     if st2 not in (200, 302, 303):
+        # FreshRSS puede tardar: un reintento antes de darlo por roto.
+        time.sleep(0.4)
+        st2, _, _ = get(href)
+    if st2 not in (200, 302, 303):
         broken.append(f"{href}->{st2}")
 check("todos los enlaces internos del home responden", not broken, str(broken[:6]))
+
+# ---------- 1b. imágenes redimensionadas ----------
+st, _, home2 = get("/")
+m = re.search(r'src="(/img[^"]*?w=640[^"]*)"', home2)
+check("las tapas piden 640px", bool(m))
+if m:
+    src = m.group(1).replace("&amp;", "&")
+    st, h, data = get(src)
+    check("la tapa redimensionada responde", st == 200, f"(got {st})")
+    check("la tapa viene como jpeg", h.get("Content-Type", "").startswith("image/jpeg"), h.get("Content-Type", ""))
+    check("la tapa pesa menos de 120KB", len(data) < 120 * 1024, f"({len(data)} bytes)")
+    tampered = src.replace("w=640", "w=320")
+    st2, _, _ = get(tampered)
+    check("el ancho está firmado", st2 == 400, f"(got {st2})")
 
 # ---------- 2. estáticos ----------
 STATICS = [

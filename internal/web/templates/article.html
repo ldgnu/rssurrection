@@ -15,7 +15,7 @@
 15|    </header>
 16|
 17|    {{if or .ImageURL .OGImage}}
-18|    <figure class="reader-hero"><img src="{{if .ImageURL}}{{.ImageURL}}{{else}}{{.OGImage}}{{end}}" alt="" loading="eager" decoding="async"></figure>
+18|    <figure class="reader-hero"><img src="{{if .ImageHero}}{{.ImageHero}}{{else if .ImageURL}}{{.ImageURL}}{{else}}{{.OGHero}}{{end}}" alt="" loading="eager" decoding="async"></figure>
 19|    {{end}}
 20|
 21|    {{if $.DiagErr}}<section class="notice" role="note"><p>{{$.DiagErr}}</p></section>{{end}}

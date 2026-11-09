@@ -1,6 +1,6 @@
 {{define "card"}}<article class="story-card {{.AccentClass}}{{if and (not .ImageURL) (not .OGImage)}} story-plain{{end}}{{if .Read}} is-read{{end}}{{if .Starred}} is-starred{{end}}">
   <a class="story-link" href="{{if .External}}{{.Href}}{{else}}/a/{{.Key}}{{end}}"{{if .External}} target="_blank" rel="noopener noreferrer"{{end}} data-key="{{.Key}}" data-starred="{{if .Starred}}1{{else}}0{{end}}" data-title="{{.Title}}">
-    {{if or .ImageURL .OGImage}}<img class="story-img" src="{{if .ImageURL}}{{.ImageURL}}{{else}}{{.OGImage}}{{end}}" alt="" referrerpolicy="no-referrer"{{if .Priority}} fetchpriority="high"{{else}} loading="lazy"{{end}} decoding="async">{{end}}
+    {{if or .ImageURL .OGImage}}<img class="story-img" src="{{if .ImageCard}}{{.ImageCard}}{{else if .ImageURL}}{{.ImageURL}}{{else}}{{.OGImage}}{{end}}" alt="" referrerpolicy="no-referrer"{{if .Priority}} fetchpriority="high"{{else}} loading="lazy"{{end}} decoding="async">{{end}}
     <span class="story-scrim"></span>
     <span class="story-content">
       <span class="story-feed">{{corto .Feed}}</span>
