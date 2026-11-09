@@ -8,3 +8,5 @@
 .DS_Store
 app.env
 .venv-e2e/
+*.backup
+*.slop-backup.css
