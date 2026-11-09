@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -44,6 +45,8 @@ type articleView struct {
 	OGHero      string // same fallback, resolved at hero size
 	External    bool   // opens the original site, not the reader
 	Href        string
+	NextKey     string // key of the following story in the stream
+	ReadMinutes int    // rough reading time, article page only
 	Priority    bool   // first cards load eagerly
 	Lang        string // "en" when the source needs translation
 }
@@ -114,6 +117,13 @@ func (s *Server) buildArticles(items []freshrss.Item) []articleView {
 			v.Priority = true
 		}
 		out = append(out, v)
+	}
+	// Cada nota conoce la siguiente: el lector la ofrece al terminar, así se
+	// sigue leyendo sin volver a la portada.
+	for i := range out {
+		if i+1 < len(out) && !out[i+1].External {
+			out[i].NextKey = out[i+1].Key
+		}
 	}
 	return out
 }
@@ -472,9 +482,9 @@ func (s *Server) renderFeedAs(w http.ResponseWriter, r *http.Request, stream fre
 		}
 		go s.warmSummaries(keys)
 	}
+	data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(r.Context())
 	if tpl == "escritorio" {
 		data.Articles = heroFirst(data.Articles)
-		data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(r.Context())
 		base := "/escritorio"
 		if data.Saved {
 			base = "/escritorio/guardados"
@@ -512,6 +522,40 @@ func (s *Server) renderFeedAs(w http.ResponseWriter, r *http.Request, stream fre
 		data.ToggleHref = viewHref(label, categorySlug(label), !data.Mosaic)
 	}
 	s.render(w, r, http.StatusOK, tpl, data)
+}
+
+// compactCount keeps the dock badge short: 1240 reads "999+".
+func compactCount(n int) string {
+	if n > 999 {
+		return "999+"
+	}
+	return strconv.Itoa(n)
+}
+
+// readingMinutes estimates how long the piece takes at a relaxed pace.
+func readingMinutes(html string) int {
+	words := len(strings.Fields(htmlsafe.Text(html)))
+	if words < 120 {
+		return 0
+	}
+	m := (words + 199) / 200
+	if m > 60 {
+		m = 60
+	}
+	return m
+}
+
+// isNumericKey guards the ?n= parameter: FreshRSS keys are all digits.
+func isNumericKey(s string) bool {
+	if s == "" || len(s) > 24 {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // resolveMediaURL turns a relative image inside an article into an absolute
@@ -577,15 +621,46 @@ func heroFirst(items []articleView) []articleView {
 }
 
 // unreadByLabel maps category names to unread counters for the sidebar.
+// unreadByLabel returns the per-category counters, kept for a few seconds:
+// every page asks for them and FreshRSS doesn't need to be hit each time.
 func (s *Server) unreadByLabel(ctx context.Context) (map[string]int, int) {
+	s.unreadMu.Lock()
+	fresh := time.Since(s.unreadAt) < unreadTTL && s.unreadCounts != nil
+	counts, total := s.unreadCounts, s.unreadTotal
+	s.unreadMu.Unlock()
+	if fresh {
+		out := make(map[string]int, len(counts))
+		for k, v := range counts {
+			out[k] = v
+		}
+		return out, total
+	}
+
+	out, total := s.fetchUnread(ctx)
+	if out == nil {
+		return map[string]int{}, 0
+	}
+	s.unreadMu.Lock()
+	s.unreadCounts, s.unreadTotal, s.unreadAt = out, total, time.Now()
+	s.unreadMu.Unlock()
+	copyOf := make(map[string]int, len(out))
+	for k, v := range out {
+		copyOf[k] = v
+	}
+	return copyOf, total
+}
+
+const unreadTTL = 45 * time.Second
+
+func (s *Server) fetchUnread(ctx context.Context) (map[string]int, int) {
 	out := make(map[string]int)
 	if s.src == nil {
-		return out, 0
+		return nil, 0
 	}
 	uc, err := s.src.UnreadCounts(ctx)
 	if err != nil {
 		s.log.Warn("cannot load unread counters", "error", err)
-		return out, 0
+		return nil, 0
 	}
 	for _, e := range uc.Entries {
 		if !strings.HasPrefix(e.ID, "user/-/label/") {
@@ -770,6 +845,10 @@ func (s *Server) handleArticle(w http.ResponseWriter, r *http.Request) {
 		data.Notice = "FreshRSS rechazó el cambio. Probá de nuevo."
 	}
 	data.Article = &v
+	v.ReadMinutes = readingMinutes(a.ContentHTML)
+	if n := strings.TrimSpace(r.URL.Query().Get("n")); isNumericKey(n) && n != a.Key {
+		data.NextKey = n
+	}
 	body := a.ContentHTML
 	// Los feeds suelen repetir la portada al principio del cuerpo: el lector
 	// ya la muestra como hero, así que se saca de abajo.

@@ -1463,3 +1463,44 @@ body.is-stream main#main {
   padding-bottom: 0;
 }
 body.is-stream .stream { height: 100%; }
+
+/* ================= Contador de no leídas en el dock ================= */
+.tab-ico { position: relative; display: inline-flex; }
+.tab-badge {
+  position: absolute;
+  top: .1rem;
+  left: calc(100% - .45rem);
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 .28rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font-family: var(--sans);
+  font-size: .58rem;
+  font-weight: 600;
+  line-height: 1rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ================= Lector: siguiente nota ================= */
+.reader-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin: 1.4rem 0 calc(1rem + env(safe-area-inset-bottom));
+  padding: .95rem 1.05rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color .16s ease, background .16s ease;
+}
+.reader-next:hover, .reader-next:focus-visible {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.reader-next-label { font-family: var(--sans); font-size: .95rem; font-weight: 500; }
+.reader-next-arrow { display: inline-flex; color: var(--accent); }

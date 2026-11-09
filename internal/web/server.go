@@ -55,6 +55,11 @@ type DataSource interface {
 
 // Server holds the HTTP handlers and rendered templates.
 type Server struct {
+	unreadMu     sync.Mutex
+	unreadAt     time.Time
+	unreadCounts map[string]int
+	unreadTotal  int
+
 	cfg      config.Config
 	log      *slog.Logger
 	src      DataSource
@@ -104,6 +109,7 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 		"when":   humanTime,
 		"fecha":  fechaLarga,
 		"corto":  shortFeed,
+		"badge":  compactCount,
 		"fmtDur": func(d time.Duration) string { return strconv.FormatInt(d.Milliseconds(), 10) + " ms" },
 	}
 	s.limiter = &loginLimiter{fails: make(map[string][]time.Time)}
@@ -241,6 +247,7 @@ type pageData struct {
 	Pages           [][]articleView
 	Next            string
 	Article         *articleView
+	NextKey         string
 	Content         template.HTML
 	Categories      []categoryView
 	Category        string

@@ -9,6 +9,12 @@
     }
   }
 
+  // e.target puede ser document o un nodo de texto: sin closest, sin drama.
+  function closestOf(e, sel) {
+    var t = e && e.target;
+    return t && typeof t.closest === 'function' ? t.closest(sel) : null;
+  }
+
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
@@ -86,7 +92,7 @@
     }
 
     sheet.addEventListener('click', function (e) {
-      var btn = e.target.closest('[data-action]');
+      var btn = closestOf(e, '[data-action]');
       if (!btn) return;
       var action = btn.getAttribute('data-action');
 
@@ -177,7 +183,7 @@
       }
     }
     document.addEventListener('click', function (e) {
-      var btn = e.target.closest('[data-action="toggle-lang"]');
+      var btn = closestOf(e, '[data-action="toggle-lang"]');
       if (!btn) return;
       var cur = 'es';
       try { cur = localStorage.getItem(KEY) || 'es'; } catch (err) {}
@@ -189,7 +195,7 @@
   /* ---------- actualizar ---------- */
   safe('refresh', function () {
     document.addEventListener('click', function (e) {
-      var btn = e.target.closest('[data-action="refresh"]');
+      var btn = closestOf(e, '[data-action="refresh"]');
       if (!btn) return;
       var ptr = $('#ptr');
       if (ptr) { ptr.classList.add('is-refreshing'); ptr.style.opacity = 1; }
@@ -256,7 +262,7 @@
     var timer = 0, fired = false, ox = 0, oy = 0, programmatic = false;
 
     document.addEventListener('touchstart', function (e) {
-      var card = e.target.closest('.story-card');
+      var card = closestOf(e, '.story-card');
       if (!card || e.touches.length !== 1) return;
       fired = false;
       ox = e.touches[0].clientX;
@@ -289,7 +295,7 @@
     document.addEventListener('click', function (e) {
       if (programmatic) { programmatic = false; return; }
       if (!fired) return;
-      if (!e.target.closest('.story-link')) return;
+      if (!closestOf(e, '.story-link')) return;
       fired = false;
       e.preventDefault();
       e.stopPropagation();
@@ -299,7 +305,7 @@
   /* ---------- corazón de tarjeta ---------- */
   safe('like', function () {
     document.addEventListener('click', function (e) {
-      var btn = e.target.closest('.card-like');
+      var btn = closestOf(e, '.card-like');
       if (!btn) return;
       e.preventDefault();
       e.stopPropagation();
@@ -381,7 +387,7 @@
       }
 
       catList.addEventListener('pointerdown', function (e) {
-        var row = e.target.closest('.cat-row');
+        var row = closestOf(e, '.cat-row');
         if (!row) return;
         startY = e.clientY;
         window.clearTimeout(holdTimer);
@@ -430,7 +436,7 @@
       catList.addEventListener('pointerleave', drop);
 
       catList.addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-move]');
+        var btn = closestOf(e, '[data-move]');
         if (!btn) return;
         var row = btn.closest('.cat-row');
         if (!row) return;
@@ -470,7 +476,7 @@
     });
 
     document.addEventListener('click', function (e) {
-      var chip = e.target.closest('[data-action="unlabel"]');
+      var chip = closestOf(e, '[data-action="unlabel"]');
       if (!chip) return;
       e.preventDefault();
       var label = chip.getAttribute('data-label');
@@ -516,7 +522,7 @@
   /* ---------- marcar todo como leído ---------- */
   safe('mark-all', function () {
     document.addEventListener('click', function (e) {
-      var btn = e.target.closest('[data-action="mark-all"]');
+      var btn = closestOf(e, '[data-action="mark-all"]');
       if (!btn) return;
       e.preventDefault();
       var scope = btn.getAttribute('data-scope') || 'all';
@@ -534,7 +540,7 @@
   /* ---------- formularios que piden confirmación ---------- */
   safe('confirm-forms', function () {
     document.addEventListener('submit', function (e) {
-      var form = e.target.closest('form[data-confirm]');
+      var form = closestOf(e, 'form[data-confirm]');
       if (!form) return;
       if (!window.confirm(form.getAttribute('data-confirm'))) {
         e.preventDefault();
@@ -589,6 +595,10 @@
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); goTo(current() + 1); }
       if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); goTo(current() - 1); }
+      if (fullView()) {
+        if (e.key === 'ArrowRight') { e.preventDefault(); goTo(Math.min(current() + 1, cards().length - 1)); }
+        if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(Math.max(current() - 1, 0)); }
+      }
     });
 
     function loadMore() {
@@ -623,11 +633,15 @@
       if (stream.scrollTop + stream.clientHeight * 2.5 >= stream.scrollHeight) loadMore();
     }, { passive: true });
 
-    // swipe horizontal → menú / abrir nota.
+    // swipe horizontal: en la vista de una por pantalla pasa de nota;
+    // en el resto (o desde el borde izquierdo) abre el menú.
     // Touch events y no pointer: en iOS el navegador cancela el pointer stream
     // (pointercancel) en cuanto considera que el gesto es un scroll, pero los
     // touchmove siguen llegando.
     var sx = 0, sy = 0, maxDx = 0, maxDy = 0, tracking = false, suppressClickUntil = 0;
+    var dragCard = null;
+
+    function fullView() { return stream.getAttribute('data-view') === 'full'; }
 
     function startSwipe(e) {
       if (e.touches.length !== 1) { tracking = false; return; }
@@ -636,6 +650,7 @@
       sy = e.touches[0].clientY;
       maxDx = 0;
       maxDy = 0;
+      dragCard = fullView() ? cards()[current()] : null;
     }
 
     function track(e) {
@@ -649,6 +664,11 @@
       // perdía. El máximo conserva la intención.
       if (Math.abs(dx) > Math.abs(maxDx)) maxDx = dx;
       if (Math.abs(dy) > Math.abs(maxDy)) maxDy = dy;
+      // La nota sigue al dedo cuando el gesto es claramente horizontal.
+      if (dragCard && Math.abs(maxDx) > 12 && Math.abs(maxDx) > Math.abs(maxDy) * 1.4) {
+        dragCard.style.transition = 'none';
+        dragCard.style.transform = 'translateX(' + (maxDx * 0.55) + 'px)';
+      }
     }
 
     function finishSwipe(e) {
@@ -664,12 +684,23 @@
       if (window.__rssrLogSwipe) {
         window.__rssrLogSwipe('swipe', Math.round(maxDx) + ',' + Math.round(maxDy));
       }
+      var card = dragCard;
+      dragCard = null;
+      if (card) { card.style.transition = ''; card.style.transform = ''; }
+
       if (Math.abs(maxDx) < 40) return;
       if (Math.abs(maxDx) < Math.abs(maxDy) * 1.15) return;
       suppressClickUntil = Date.now() + 450;
 
-      // Cualquier swipe horizontal abre o cierra el menú. Nunca navega:
-      // para abrir una nota está el toque (y el botón de opciones).
+      // Una por pantalla: la izquierda pasa a la siguiente nota y la derecha
+      // vuelve a la anterior. En el borde se comporta como el menú.
+      if (fullView() && Math.abs(maxDx) >= 70) {
+        var i = current();
+        var list = cards();
+        if (maxDx < 0 && i < list.length - 1) { flip(i, i + 1, 1); return; }
+        if (maxDx > 0 && i > 0) { flip(i, i - 1, -1); return; }
+      }
+
       var drawer = window.__rssrDrawer;
       if (!drawer) return;
       if (document.body.classList.contains('drawer-open')) {
@@ -679,9 +710,36 @@
       }
     }
 
+    // flip cambia de nota con un deslizamiento lateral: la que sale se va,
+    // la que entra aparece desde el lado contrario.
+    function flip(from, to, dir) {
+      var list = cards();
+      var out = list[from], inc = list[to];
+      if (!out || !inc) return;
+      var w = stream.clientWidth || 360;
+      out.style.transition = 'transform .22s ease-out, opacity .22s ease-out';
+      out.style.transform = 'translateX(' + (-dir * w * 0.6) + 'px)';
+      out.style.opacity = '0';
+      stream.scrollTo({ top: to * stream.clientHeight, behavior: 'auto' });
+      inc.style.transition = 'none';
+      inc.style.transform = 'translateX(' + (dir * w * 0.4) + 'px)';
+      inc.style.opacity = '0.6';
+      requestAnimationFrame(function () {
+        inc.style.transition = 'transform .28s cubic-bezier(.22,.7,.3,1), opacity .28s ease-out';
+        inc.style.transform = 'translateX(0)';
+        inc.style.opacity = '';
+      });
+      setTimeout(function () {
+        out.style.transition = ''; out.style.transform = ''; out.style.opacity = '';
+        inc.style.transition = ''; inc.style.transform = ''; inc.style.opacity = '';
+      }, 360);
+    }
+
     document.addEventListener('click', function (e) {
       if (Date.now() > suppressClickUntil) return;
-      if (e.target.closest('.qa') || e.target.closest('.drawer-item')) return;
+      var t = e.target;
+      if (!t || typeof t.closest !== 'function') return;
+      if (t.closest('.qa') || t.closest('.drawer-item')) return;
       e.preventDefault();
       e.stopPropagation();
     }, true);
@@ -690,6 +748,36 @@
     document.addEventListener('touchmove', track, { passive: true });
     document.addEventListener('touchend', finishSwipe, { passive: true });
     document.addEventListener('touchcancel', finishSwipe, { passive: true });
+
+    // Una sola vez: avisar que se puede pasar de nota deslizando.
+    safe('swipe-hint', function () {
+      if (!fullView()) return;
+      if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) return;
+      try {
+        if (localStorage.getItem('rssr-swipe-hint') === '1') return;
+        localStorage.setItem('rssr-swipe-hint', '1');
+      } catch (err) { return; }
+      setTimeout(function () { toast('Deslizá para pasar de nota'); }, 1800);
+    });
+  });
+
+  /* ---------- atajos del lector ---------- */
+  safe('reader-keys', function () {
+    var reader = $('.reader');
+    if (!reader) return;
+    document.addEventListener('keydown', function (e) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      var tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (document.querySelector('#sheet.is-open')) return;
+      var next = $('.reader-next');
+      if (e.key === 'ArrowRight' && next) { e.preventDefault(); location.href = next.getAttribute('href'); return; }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); history.back(); return; }
+      if (e.key === 's' || e.key === 'S') {
+        var star = document.querySelector('[data-action="star"]');
+        if (star) { e.preventDefault(); star.click(); }
+      }
+    });
   });
 
   /* ---------- tirar del diario ---------- */

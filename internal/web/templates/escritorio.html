@@ -1,5 +1,5 @@
 {{define "dcard"}}<article class="dcard{{if .Read}} is-read{{end}}{{if and (not .ImageURL) (not .OGImage)}} is-plain{{end}}">
-  <a class="dcard-link" href="{{if .External}}{{.Href}}{{else}}/a/{{.Key}}{{end}}"{{if .External}} target="_blank" rel="noopener noreferrer"{{end}}>
+  <a class="dcard-link" href="{{if .External}}{{.Href}}{{else}}/a/{{.Key}}{{if .NextKey}}?n={{.NextKey}}{{end}}{{end}}"{{if .External}} target="_blank" rel="noopener noreferrer"{{end}}>
     {{if or .ImageURL .OGImage}}
     <img class="dcard-img" src="{{if .ImageCard}}{{.ImageCard}}{{else if .ImageURL}}{{.ImageURL}}{{else}}{{.OGImage}}{{end}}" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async">
     {{else}}<span class="dcard-img dcard-img-empty" aria-hidden="true"></span>{{end}}

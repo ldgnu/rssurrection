@@ -53,6 +53,21 @@ Front (CSS/JS/plantillas) y dos campos nuevos en el modelo de la vista:
   baja, verificando que la cuenta quedara como estaba. Etiquetas probadas
   sobre una nota real (agregar, ver, quitar).
 
+## Gestos y lectura continua (Etapa 12)
+
+- **Deslizar de costado** en la vista de una por pantalla pasa a la nota
+  siguiente (izquierda) o vuelve a la anterior (derecha), con la tarjeta
+  siguiendo el dedo. En el mosaico el gesto sigue abriendo el menú, y en la
+  primera nota el deslizamiento a la derecha también.
+- **Siguiente nota** al final del lector: cada tarjeta conoce la que le sigue
+  (`?n=`), así se lee de corrido sin volver a la portada.
+- **Tiempo de lectura** estimado en la línea de datos (200 palabras por minuto).
+- **Contador de no leídas** en el dock, con tope "999+". Los contadores de
+  FreshRSS se cachean 45 s para no pedirlos en cada carga.
+- **Atajos**: ↑↓ / espacio pasan de nota en la portada, ←→ en el lector
+  (anterior / siguiente) y `s` guarda la nota.
+- El aviso "Deslizá para pasar de nota" aparece una sola vez por dispositivo.
+
 ## Testing (Etapa 11)
 
 - `scripts/verify.py`: 144 chequeos HTTP (rutas, estáticos, APIs, guards).

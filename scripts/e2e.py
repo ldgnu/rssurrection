@@ -17,6 +17,20 @@ BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8099").rstrip("/
 IPHONE = {"viewport": {"width": 393, "height": 852}, "device_scale_factor": 2, "is_mobile": True, "has_touch": True}
 DESK = {"viewport": {"width": 1440, "height": 900}}
 
+
+SWIPE_JS = """() => {
+  window.__swipe = function (dx, steps) {
+    const x0 = 320, y = 420;
+    const mk = (x) => new Touch({identifier: 1, target: document.body, clientX: x, clientY: y});
+    const fire = (t, x) => document.dispatchEvent(new TouchEvent(t, {
+      touches: t === "touchend" ? [] : [mk(x)], changedTouches: [mk(x)], bubbles: true, cancelable: true }));
+    fire("touchstart", x0);
+    for (let i = 1; i <= steps; i++) fire("touchmove", x0 + (dx * i / steps));
+    fire("touchend", x0 + dx);
+  };
+  return true;
+}"""
+
 results = []
 errors_js = []
 
@@ -61,6 +75,18 @@ def run_mobile(browser):
     page.wait_for_load_state("domcontentloaded")
     check("vuelve a una por pantalla", "v=mosaic" not in page.url)
 
+    # deslizar de costado pasa de nota (vista de una por pantalla)
+    page.evaluate(SWIPE_JS)
+    page.evaluate("() => window.__swipe(-260, 8)")
+    page.wait_for_timeout(700)
+    idx = page.evaluate("Math.round(document.querySelector('#stream').scrollTop / window.innerHeight)")
+    check("deslizar a la izquierda pasa de nota", idx == 1, f"idx={idx}")
+    page.evaluate("() => window.__swipe(260, 8)")
+    page.wait_for_timeout(700)
+    idx = page.evaluate("Math.round(document.querySelector('#stream').scrollTop / window.innerHeight)")
+    check("deslizar a la derecha vuelve", idx == 0, f"idx={idx}")
+    check("el gesto no abre el menú", not page.evaluate("document.body.classList.contains('drawer-open')"))
+
     # hoja de secciones
     page.locator(".tab").nth(1).click()
     page.wait_for_timeout(350)
@@ -96,6 +122,16 @@ def run_mobile(browser):
     check("la nota tiene dock", page.locator(".desk-dock").is_visible())
     check("la nota no trae números de línea", not any(l.strip()[:3].rstrip("|").isdigit() and l.strip()[1:2] == "|" for l in text(page).splitlines()))
     check("progreso de lectura presente", page.locator("#read-progress").count() == 1)
+    check("la nota muestra el tiempo de lectura", page.locator(".reader-dateline").inner_text().count("min") == 1,
+          page.locator(".reader-dateline").inner_text())
+    if page.locator(".reader-next").count():
+        destino = page.locator(".reader-next").get_attribute("href")
+        check("ofrece la siguiente nota", destino.startswith("/a/"), destino)
+        page.locator(".reader-next").click()
+        page.wait_for_load_state("domcontentloaded")
+        check("la siguiente nota abre", page.locator(".reader-title").count() == 1)
+        page.go_back()
+        page.wait_for_load_state("domcontentloaded")
     check("la portada no se repite en el cuerpo",
           page.evaluate("""() => {
             const hero = document.querySelector(".reader-hero img");
@@ -230,6 +266,7 @@ def run_desktop(browser):
     page.wait_for_load_state("domcontentloaded")
     check("la barra lateral navega", "/descubrir" in page.url)
 
+    visit(page, "/", 0.8)
     visit(page, "/escritorio", 0.8)
     page.locator(".desk-hero-link").click()
     page.wait_for_load_state("domcontentloaded")

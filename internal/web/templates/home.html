@@ -51,7 +51,10 @@
 
 <nav class="tabbar" aria-label="Principal">
   <a class="tab{{if and (eq .Nav "home") (not .Saved)}} is-on{{end}}" href="/">
-    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h7v13H4zM13 5.5h7v8h-7z"/></svg>
+    <span class="tab-ico">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h7v13H4zM13 5.5h7v8h-7z"/></svg>
+      {{if .UnreadTotal}}<span class="tab-badge">{{badge .UnreadTotal}}</span>{{end}}
+    </span>
     <span>Portada</span>
   </a>
   <button class="tab" type="button" data-action="open-sheet">

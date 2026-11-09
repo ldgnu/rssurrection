@@ -11,6 +11,7 @@
         {{if .Domain}}<span class="sep">·</span>{{.Domain}}{{end}}
         {{if .Read}}<span class="sep">·</span>leído{{end}}
         {{if .Starred}}<span class="sep">·</span>guardado{{end}}
+        {{if .ReadMinutes}}<span class="sep">·</span>{{.ReadMinutes}} min{{end}}
       </p>
     </header>
 
@@ -30,6 +31,15 @@
     {{if $.Content}}<div class="prose">{{$.Content}}</div>{{end}}
 
     <p class="reader-end">Fin de la nota</p>
+
+    {{if $.NextKey}}
+    <a class="reader-next" href="/a/{{$.NextKey}}">
+      <span class="reader-next-label">Siguiente nota</span>
+      <span class="reader-next-arrow" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+      </span>
+    </a>
+    {{end}}
   </article>
 
   <a class="fab" href="/a/{{.Key}}/opciones" data-action="open-sheet" aria-label="Opciones de la nota">
