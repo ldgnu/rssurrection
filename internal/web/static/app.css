@@ -1450,3 +1450,16 @@ body.is-stream .story-card:first-child .story-content {
   .disc-wrap { padding: 18px 16px 96px; }
   .disc-row { padding: .55rem 0; }
 }
+
+/* ================= Pantalla completa de verdad =================
+   En PWA instalada iOS deja una franja sin pintar abajo si el alto sale de
+   100dvh. Pintamos el fondo en <html> y fijamos el armazón al viewport. */
+html { background: var(--bg); }
+body.is-stream main#main {
+  position: fixed;
+  inset: 0;
+  height: auto;
+  min-height: 0;
+  padding-bottom: 0;
+}
+body.is-stream .stream { height: 100%; }
