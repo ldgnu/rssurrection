@@ -48,6 +48,7 @@ type DataSource interface {
 	UnreadCounts(ctx context.Context) (freshrss.UnreadCounts, error)
 	RenameFeed(ctx context.Context, feedID, title string) error
 	MarkAllRead(ctx context.Context, stream freshrss.Stream) error
+	SetLabel(ctx context.Context, key, label string, on bool) error
 	QuickAdd(ctx context.Context, feedURL string) error
 	Unsubscribe(ctx context.Context, feedID string) error
 }
@@ -168,6 +169,7 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	mux.HandleFunc("POST /api/mark-all-read", s.handleMarkAllRead)
 	mux.HandleFunc("POST /api/subscribe", s.handleSubscribe)
 	mux.HandleFunc("POST /api/unsubscribe", s.handleUnsubscribe)
+	mux.HandleFunc("POST /api/label", s.handleLabel)
 	mux.HandleFunc("GET /api/feed", s.handleFeed)
 	if mp != nil {
 		mux.HandleFunc("GET /img", mp.HandleImage)

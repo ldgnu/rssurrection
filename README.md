@@ -33,6 +33,8 @@ Tomadas de una instancia de prueba (contenido público, sin datos personales).
 - Guardados, secciones por categoría, búsqueda por medios regionales.
 - Marcar todo leído por sección (una llamada, del lado de FreshRSS), agregar
   feeds por URL y quitarlos, con iconos en lugar de texto.
+- Etiquetas por nota: se agregan y quitan desde la hoja de opciones y quedan
+  como labels de FreshRSS.
 - El lector comparte armazón con el resto: barra lateral con secciones en la
   compu y dock abajo en el teléfono, así siempre hay cómo volver.
 - Resumen "de qué trata" con IA, sin spoilers (opcional).

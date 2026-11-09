@@ -71,6 +71,40 @@ func (s *Server) handleMarkAllRead(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+// handleLabel adds or removes a label on one article.
+func (s *Server) handleLabel(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.FreshRSS.Configured() {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "freshrss not configured"})
+		return
+	}
+	if !sameOrigin(r) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "cross-origin request refused"})
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxStarBody)
+	var req struct {
+		Key   string `json:"key"`
+		Label string `json:"label"`
+		On    bool   `json:"on"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid body"})
+		return
+	}
+	key, err := freshrss.ParseItemKey(req.Key)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid item id"})
+		return
+	}
+	if err := s.src.SetLabel(r.Context(), key, req.Label, req.On); err != nil {
+		s.log.Warn("label failed", "kind", freshrss.Kind(err), "error", err)
+		writeJSON(w, upstreamStatus(err), map[string]any{"error": "freshRSS rejected the label"})
+		return
+	}
+	s.invalidateTags()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
 // handleSubscribe adds a feed by URL.
 func (s *Server) handleSubscribe(w http.ResponseWriter, r *http.Request) {
 	if !s.cfg.FreshRSS.Configured() {

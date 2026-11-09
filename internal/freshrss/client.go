@@ -679,6 +679,19 @@ func (c *Client) Unsubscribe(ctx context.Context, feedID string) error {
 	return c.postWrite(ctx, "subscription/edit", "/reader/api/0/subscription/edit", form)
 }
 
+// SetLabel adds or removes a label (tag) on one item.
+func (c *Client) SetLabel(ctx context.Context, key, label string, on bool) error {
+	label = strings.TrimSpace(label)
+	if err := validateLabel(label); err != nil {
+		return apiErr("edit-tag", 0, ErrBadRequest, "invalid label")
+	}
+	tag := "user/-/label/" + label
+	if on {
+		return c.EditTag(ctx, []string{key}, []string{tag}, nil)
+	}
+	return c.EditTag(ctx, []string{key}, nil, []string{tag})
+}
+
 // RenameFeed changes a subscription title (GReader subscription/edit).
 func (c *Client) RenameFeed(ctx context.Context, feedID, title string) error {
 	if _, err := FeedStream(feedID); err != nil {

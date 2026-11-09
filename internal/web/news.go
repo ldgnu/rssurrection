@@ -38,6 +38,7 @@ type articleView struct {
 	Domain      string
 	Read        bool
 	Starred     bool
+	Labels      []string
 	AccentClass string // tile-a0 … tile-a7, used when there is no image
 	OGImage     string // lazy og:image fallback, resolved by the server
 	OGHero      string // same fallback, resolved at hero size
@@ -711,6 +712,7 @@ func (s *Server) handleArticle(w http.ResponseWriter, r *http.Request) {
 		Link:      a.Link,
 		Read:      a.Read,
 		Starred:   a.Starred,
+		Labels:    a.Categories,
 		ImageURL:  s.imageURL(a.ImageURL),
 		ImageCard: s.imageURLWidth(a.ImageURL, 640),
 		ImageHero: s.imageURLWidth(a.ImageURL, 1200),

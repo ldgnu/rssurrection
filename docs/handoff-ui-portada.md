@@ -47,8 +47,11 @@ Front (CSS/JS/plantillas) y dos campos nuevos en el modelo de la vista:
   (formulario con `Origin` check y `data-confirm`).
 - Los cuatro respetan `sameOrigin`, límite de body y códigos de error
   traducidos (`upstreamStatus`).
+- `POST /api/label` `{key, label, on}` → `edit-tag` con
+  `user/-/label/<nombre>`. Valida el nombre con la misma regla que los streams.
 - Probado de punta a punta con un feed temporal: alta, marcar todo leído y
-  baja, verificando que la cuenta quedara como estaba.
+  baja, verificando que la cuenta quedara como estaba. Etiquetas probadas
+  sobre una nota real (agregar, ver, quitar).
 
 ## Proxy de imágenes con resize (Etapa 9)
 

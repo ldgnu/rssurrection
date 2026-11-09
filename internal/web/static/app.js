@@ -445,6 +445,74 @@
     }
   });
 
+  /* ---------- etiquetas de la nota ---------- */
+  safe('labels', function () {
+    var sheet = $('#sheet');
+    var form = $('#label-form');
+    if (!sheet || !form) return;
+    var key = sheet.getAttribute('data-key');
+    if (!key) return;
+
+    function send(label, on) {
+      return fetch('/api/label', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: key, label: label, on: on })
+      }).then(function (r) { if (!r.ok) throw new Error(r.status); });
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var input = form.querySelector('input[name="label"]');
+      var label = (input.value || '').trim();
+      if (!label) return;
+      send(label, true).then(function () { toast('Etiqueta agregada'); location.reload(); })
+        .catch(function () { toast('No se pudo etiquetar'); });
+    });
+
+    document.addEventListener('click', function (e) {
+      var chip = e.target.closest('[data-action="unlabel"]');
+      if (!chip) return;
+      e.preventDefault();
+      var label = chip.getAttribute('data-label');
+      send(label, false).then(function () { toast('Etiqueta quitada'); location.reload(); })
+        .catch(function () { toast('No se pudo quitar'); });
+    });
+  });
+
+  /* ---------- volver donde estabas ---------- */
+  safe('scroll-memory', function () {
+    var KEY = 'rssr-scroll:' + location.pathname + location.search;
+    var stream = $('#stream');
+    function read() {
+      try { return parseInt(sessionStorage.getItem(KEY) || '0', 10) || 0; } catch (e) { return 0; }
+    }
+    function save(v) {
+      try { sessionStorage.setItem(KEY, String(Math.round(v))); } catch (e) {}
+    }
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+    if (stream) {
+      var y = read();
+      if (y > 0) stream.scrollTop = y;
+      var raf = 0;
+      stream.addEventListener('scroll', function () {
+        if (raf) return;
+        raf = window.requestAnimationFrame(function () {
+          raf = 0;
+          save(stream.scrollTop);
+        });
+      }, { passive: true });
+      return;
+    }
+    var wy = read();
+    if (wy > 0) window.scrollTo(0, wy);
+    var t = 0;
+    window.addEventListener('scroll', function () {
+      window.clearTimeout(t);
+      t = window.setTimeout(function () { save(window.scrollY || document.documentElement.scrollTop || 0); }, 250);
+    }, { passive: true });
+  });
+
   /* ---------- marcar todo como leído ---------- */
   safe('mark-all', function () {
     document.addEventListener('click', function (e) {

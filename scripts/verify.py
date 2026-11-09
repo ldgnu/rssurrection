@@ -5,6 +5,7 @@ Uso: python3 scripts/verify.py [http://127.0.0.1:8099]
 No toca datos: el único POST que escribe (star/unstar) restaura el estado.
 """
 import json
+import re
 import sys
 import time
 import urllib.error
@@ -89,8 +90,6 @@ check("mosaico muestra la portada", 'class="feed-top"' in mosaic and 'class="tab
 check("mosaico vuelve a full", 'class="feed-view" href="/"' in mosaic)
 
 # enlaces internos del home
-import re
-
 hrefs = set(re.findall(r'href="(/[^"#]*)"', home))
 broken = []
 for href in sorted(hrefs):
@@ -188,6 +187,16 @@ check("api/subscribe valida la URL", st == 400, f"(got {st})")
 st, h, _ = get("/api/unsubscribe", method="POST", data={"feed": "abc"})
 check("api/unsubscribe valida el feed", st == 400, f"(got {st})")
 
+st, h, _ = get("/api/label", method="POST", data={"key": "1", "label": "x", "on": True},
+               headers={"Origin": "https://evil.example"})
+check("api/label cross-origin se rechaza", st == 403, f"(got {st})")
+
+st, h, _ = get("/api/label", method="POST", data={"key": "1", "label": "", "on": True})
+check("api/label rechaza etiqueta vacía", st == 400, f"(got {st})")
+
+st, h, _ = get("/api/label", method="POST", data={"key": "abc", "label": "x", "on": True})
+check("api/label rechaza id inválido", st == 400, f"(got {st})")
+
 st, h, _ = get("/api/read", method="POST", data={"key": "1", "read": False})
 check("api/read con body raro no explota", st in (200, 400, 404), f"(got {st})")
 
@@ -224,6 +233,15 @@ check("nota inexistente no explota", st in (404, 502), f"(got {st})")
 # ---------- 7. PWA / cache ----------
 st, h, sw = get("/static/sw.js")
 check("service worker se sirve", st == 200 and len(sw) > 50)
+
+# ---------- 8. lector ----------
+st, _, home_art = get("/")
+art = re.search(r'/a/(\d+)"', home_art)
+if art:
+    page = get("/a/" + art.group(1))[2]
+    check("la nota tiene etiquetas", 'id="label-form"' in page)
+    check("la nota tiene dock o barra para volver", 'desk-dock' in page or 'desk-mobile-bar' in page)
+    check("la nota trae progreso de lectura", 'read-progress' in page)
 
 print(json.dumps({
     "ok": len(oks),
