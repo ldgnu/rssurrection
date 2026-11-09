@@ -74,6 +74,12 @@ def run_mobile(browser):
     check("portada carga", page.locator(".story-card").count() > 0)
     check("portada arranca en una por pantalla", page.locator("#stream[data-view='full']").count() == 1)
     check("dock visible", page.locator(".tabbar").is_visible())
+    check("el botón de vista no tapa el corazón", page.evaluate("""() => {
+      const a = document.querySelector(".view-fab"), b = document.querySelector(".card-like");
+      if (!a || !b) return false;
+      const r1 = a.getBoundingClientRect(), r2 = b.getBoundingClientRect();
+      return r2.right <= r1.left || r2.left >= r1.right || r2.bottom <= r1.top || r2.top >= r1.bottom;
+    }"""))
     check("sin números de línea en el HTML", not any(l.strip().split("|")[0].isdigit() and "|" in l for l in text(page).splitlines()[:400]))
 
     # el botón de grilla lleva al mosaico
