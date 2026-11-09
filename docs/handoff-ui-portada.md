@@ -60,6 +60,8 @@ Front (CSS/JS/plantillas) y dos campos nuevos en el modelo de la vista:
   1440), toca botones: dock, hoja de secciones, toggle de vistas, corazón,
   etiquetas, tipografía, temas, buscador, barra lateral.
 - Necesita Playwright: `python3 -m venv .venv-e2e && ./.venv-e2e/bin/pip install playwright && ./.venv-e2e/bin/playwright install chromium`.
+- `DropImage` saca del cuerpo la foto que ya se muestra como portada (los
+  feeds la repiten y se veía dos veces la misma imagen).
 - Bugs que encontró y quedaron corregidos: el armazón de escritorio no cargaba
   `app.js` (sin hojas, sin etiquetas, sin temas), `article.html` tenía números
   de línea pegados, las imágenes dentro del cuerpo no pasaban por el proxy

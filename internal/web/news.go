@@ -771,6 +771,14 @@ func (s *Server) handleArticle(w http.ResponseWriter, r *http.Request) {
 	}
 	data.Article = &v
 	body := a.ContentHTML
+	// Los feeds suelen repetir la portada al principio del cuerpo: el lector
+	// ya la muestra como hero, así que se saca de abajo.
+	if hero := resolveMediaURL(a.ImageURL, v.Link); hero != "" {
+		body = htmlsafe.RewriteImageSrc(body, func(src string) string {
+			return resolveMediaURL(src, v.Link)
+		})
+		body = htmlsafe.DropImage(body, hero)
+	}
 	if s.media != nil {
 		// Las fotos que vienen dentro del cuerpo también pasan por el proxy:
 		// el CSP no deja que el navegador las pida al sitio original.

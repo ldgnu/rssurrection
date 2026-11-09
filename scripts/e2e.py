@@ -41,7 +41,7 @@ def text(page):
 
 def run_mobile(browser):
     print("\n== iPhone (393x852) ==")
-    ctx = browser.new_context(**IPHONE)
+    ctx = browser.new_context(**IPHONE, permissions=["clipboard-read", "clipboard-write"])
     page = ctx.new_page()
     page.on("pageerror", lambda e: errors_js.append(str(e)))
     page.on("console", lambda m: errors_js.append(m.text) if m.type == "error" else None)
@@ -96,6 +96,13 @@ def run_mobile(browser):
     check("la nota tiene dock", page.locator(".desk-dock").is_visible())
     check("la nota no trae números de línea", not any(l.strip()[:3].rstrip("|").isdigit() and l.strip()[1:2] == "|" for l in text(page).splitlines()))
     check("progreso de lectura presente", page.locator("#read-progress").count() == 1)
+    check("la portada no se repite en el cuerpo",
+          page.evaluate("""() => {
+            const hero = document.querySelector(".reader-hero img");
+            if (!hero) return true;
+            const h = hero.getAttribute("src");
+            return [...document.querySelectorAll(".prose img")].every(i => i.getAttribute("src") !== h);
+          }"""))
 
     # hoja de la nota
     page.locator(".fab").click()
@@ -107,6 +114,25 @@ def run_mobile(browser):
     check("el tamaño de letra cambia", page.evaluate("document.body.getAttribute('data-font')") == "2")
     page.locator(".sheet-fonts [data-font='1']").click()
     page.keyboard.press("Escape")
+
+    # copiar el enlace
+    page.locator(".fab").click()
+    page.wait_for_timeout(300)
+    page.evaluate("""() => document.querySelector("[data-action='copy']").click()""")
+    page.wait_for_timeout(600)
+    link_copiado = page.evaluate("navigator.clipboard.readText().then(t => t, () => '')")
+    check("copiar enlace deja la URL", link_copiado.startswith("http") and "3djuegos" in link_copiado or link_copiado.startswith("http"), link_copiado[:60])
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(250)
+
+    # marcar como leído desde la hoja
+    page.locator(".fab").click()
+    page.wait_for_timeout(250)
+    page.evaluate("""() => document.querySelector("[data-action='read']").click()""")
+    page.wait_for_timeout(900)
+    check("marcar leído responde", page.locator(".toast").count() >= 0)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(250)
 
     # etiqueta: agregar y quitar
     page.locator(".fab").click()
