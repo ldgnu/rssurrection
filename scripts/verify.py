@@ -75,6 +75,26 @@ ajustes = get("/ajustes")[2]
 check("ajustes ofrece los 7 temas", ajustes.count('data-theme-set="') == 7, f"(hay {ajustes.count('data-theme-set=')})")
 check("los temas nuevos están en ajustes", '"nord"' in ajustes and '"solarized"' in ajustes and '"gruvbox"' in ajustes)
 check("la noticia no se filtra por tema", 'html[data-theme="sepia"] img' not in get("/static/app.css")[2])
+stO, hO, opml = get("/opml")
+check("exporta OPML", stO == 200 and "<opml" in opml and "xmlUrl=" in opml)
+check("OPML se descarga como archivo", "attachment" in hO.get("Content-Disposition", ""))
+check("feeds enlaza el OPML", 'href="/opml"' in get("/feeds")[2])
+check("feeds deja elegir categoría", 'name="category"' in get("/feeds")[2] and "feed-cat-select" in get("/feeds")[2])
+def post_form(path, data, origin=None):
+    body = urllib.parse.urlencode(data).encode()
+    hdrs = {"Content-Type": "application/x-www-form-urlencoded"}
+    if origin:
+        hdrs["Origin"] = origin
+    r = urllib.request.Request(BASE + path, data=body, headers=hdrs, method="POST")
+    try:
+        with urllib.request.urlopen(r) as resp:
+            return resp.status
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
+stMv = post_form("/feeds/move", {"id": "1", "category": "x"}, origin="https://evil.example")
+check("mover feed rechaza otro origen", stMv == 403, f"(got {stMv})")
 check("feeds permite agregar", 'action="/feeds/add"' in get("/feeds")[2])
 check("feeds permite quitar", 'action="/feeds/remove"' in get("/feeds")[2])
 check("escritorio linkea cargar más", 'Cargar más' in desk or 'Cargar más' in deskU)

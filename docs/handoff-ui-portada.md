@@ -53,6 +53,30 @@ Front (CSS/JS/plantillas) y dos campos nuevos en el modelo de la vista:
   baja, verificando que la cuenta quedara como estaba. Etiquetas probadas
   sobre una nota real (agregar, ver, quitar).
 
+## Lo que tomamos de Flipboard y de FreshRSS (Etapa 14)
+
+Revisado el código de FreshRSS 1.30 (`app/Controllers`, `p/api/greader.php`) y
+la app de Flipboard para ver qué faltaba. Lo sumado:
+
+| Función | De dónde | Cómo quedó |
+|---|---|---|
+| Escuchar la nota | Flipboard (lectura en voz alta) | Botón en la hoja del lector, `speechSynthesis`, parte el texto en frases porque iOS corta las locuciones largas |
+| Mover feed de categoría | FreshRSS (`subscription/edit` con `a=user/-/label/…`) | Selector en cada fila de `/feeds`; si la categoría no existe la crea FreshRSS |
+| Exportar OPML | FreshRSS (`importExport`) | `GET /opml`, armado desde las suscripciones, agrupado por categoría, con `Content-Disposition` |
+| Gesto entre notas, siguiente nota, atajos | Flipboard | Etapa 12 |
+
+Pendiente / descartado a propósito:
+
+- **Búsqueda de texto**: el endpoint GReader de FreshRSS no acepta búsqueda
+  (sólo fechas y estados). Requiere sesión web, no el token de API.
+- **Importar OPML**: se puede, pero implica dar de alta feed por feed; hay que
+  hacerlo con vista previa para no duplicar.
+- **Modo sin conexión**: se descartó porque el service worker se usa hoy como
+  kill-switch para no pelear con la caché de Cloudflare.
+- **Revistas de Flipboard**: en GReader las etiquetas de artículo y las
+  categorías comparten espacio de nombres, así que una "revista" se confundiría
+  con una categoría.
+
 ## Temas (Etapa 13)
 
 - El tema pinta **solo la interfaz**: fondos, barras, dock, botones, tipografía

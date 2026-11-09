@@ -653,6 +653,23 @@ func (c *Client) EditTag(ctx context.Context, keys, add, remove []string) error 
 	return c.postWrite(ctx, "edit-tag", "/reader/api/0/edit-tag", form)
 }
 
+// MoveFeed puts a feed in one category. An empty category sends it back to the
+// default one. FreshRSS creates the category when it doesn't exist yet.
+func (c *Client) MoveFeed(ctx context.Context, feedID, category string) error {
+	if _, err := FeedStream(feedID); err != nil {
+		return apiErr("subscription/edit", 0, ErrBadRequest, "invalid feed id")
+	}
+	category = strings.TrimSpace(category)
+	if len([]rune(category)) > maxLabelLen {
+		return apiErr("subscription/edit", 0, ErrBadRequest, "invalid category")
+	}
+	form := url.Values{}
+	form.Set("ac", "edit")
+	form.Set("s", "feed/"+strings.TrimLeft(strings.TrimPrefix(feedID, "feed/"), "0"))
+	form.Set("a", "user/-/label/"+category) // vacío = categoría por defecto
+	return c.postWrite(ctx, "subscription/edit", "/reader/api/0/subscription/edit", form)
+}
+
 // MarkRead marks items as read (or unread when read is false).
 func (c *Client) MarkRead(ctx context.Context, keys []string, read bool) error {
 	if read {

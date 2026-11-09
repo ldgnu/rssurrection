@@ -47,6 +47,7 @@ type DataSource interface {
 	Subscriptions(ctx context.Context) ([]freshrss.Subscription, error)
 	UnreadCounts(ctx context.Context) (freshrss.UnreadCounts, error)
 	RenameFeed(ctx context.Context, feedID, title string) error
+	MoveFeed(ctx context.Context, feedID, category string) error
 	MarkAllRead(ctx context.Context, stream freshrss.Stream) error
 	SetLabel(ctx context.Context, key, label string, on bool) error
 	QuickAdd(ctx context.Context, feedURL string) error
@@ -154,6 +155,7 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	mux.HandleFunc("GET /escritorio", s.handleDesktop)
 	mux.HandleFunc("GET /escritorio/guardados", s.handleDesktopSaved)
 	mux.HandleFunc("GET /feeds", s.handleFeeds)
+	mux.HandleFunc("GET /opml", s.handleOPML)
 	mux.HandleFunc("GET /descubrir", s.handleDiscover)
 	mux.HandleFunc("GET /categorias", s.handleCategories)
 	mux.HandleFunc("GET /regional", s.handleRegional)
@@ -167,6 +169,7 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	mux.HandleFunc("POST /login", s.handleLogin)
 	mux.HandleFunc("POST /logout", s.handleLogout)
 	mux.HandleFunc("POST /feeds/rename", s.handleRenameFeed)
+	mux.HandleFunc("POST /feeds/move", s.handleMoveFeed)
 	mux.HandleFunc("POST /feeds/add", s.handleAddFeed)
 	mux.HandleFunc("POST /feeds/remove", s.handleRemoveFeed)
 	mux.HandleFunc("POST /api/summary", s.handleSummary)

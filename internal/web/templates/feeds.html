@@ -12,6 +12,13 @@
       </button>
     </form>
 
+    <p class="feeds-tools">
+      <a class="feeds-tool" href="/opml">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 11l4 4 4-4"/><path d="M4 19h16"/></svg>
+        Exportar OPML
+      </a>
+    </p>
+
     <nav class="feeds-sort" aria-label="Ordenar">
       <a href="/feeds?sort=name" {{if eq .Sort "name"}}aria-current="page"{{end}}>Nombre</a>
       <a href="/feeds?sort=unread" {{if eq .Sort "unread"}}aria-current="page"{{end}}>No leídos</a>
@@ -30,7 +37,11 @@
         <div class="feed-main">
           <input class="feed-title" name="title" value="{{.Title}}" aria-label="Nombre del feed" maxlength="200">
           <p class="feed-meta">
-            {{if .Category}}<span class="feed-cat">{{.Category}}</span>{{end}}
+            {{$cat := .Category}}
+            <select class="feed-cat-select" name="category" aria-label="Categoría de {{.Title}}">
+              <option value=""{{if not $cat}} selected{{end}}>Sin categoría</option>
+              {{range $.Categories}}<option value="{{.Label}}"{{if eq .Label $cat}} selected{{end}}>{{.Label}}</option>{{end}}
+            </select>
             {{if .Unread}}<span class="feed-unread">{{.Unread}} sin leer</span>{{end}}
           </p>
         </div>

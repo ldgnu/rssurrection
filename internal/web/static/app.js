@@ -761,6 +761,69 @@
     });
   });
 
+  /* ---------- escuchar la nota ---------- */
+  safe('listen', function () {
+    var btn = document.querySelector('[data-action="listen"]');
+    if (!btn) return;
+    if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) {
+      btn.remove();
+      return;
+    }
+    var synth = window.speechSynthesis;
+    var label = btn.querySelector('[data-label="listen"]');
+    var hablando = false;
+
+    function parar() {
+      hablando = false;
+      try { synth.cancel(); } catch (e) {}
+      if (label) label.textContent = 'Escuchar';
+      btn.classList.remove('is-on');
+    }
+
+    // iOS corta las locuciones largas: se parte en frases y se encola.
+    function trozos(texto) {
+      var plano = texto.replace(/\s+/g, ' ').trim();
+      var frases = plano.split('. ');
+      var out = [], buf = '';
+      frases.forEach(function (f, i) {
+        var frase = f + (i < frases.length - 1 ? '. ' : '');
+        if (buf && (buf + frase).length > 180) {
+          out.push(buf.trim());
+          buf = frase;
+        } else {
+          buf += frase;
+        }
+      });
+      if (buf.trim()) out.push(buf.trim());
+      return out;
+    }
+
+    btn.addEventListener('click', function () {
+      if (hablando) { parar(); return; }
+      var title = document.querySelector('.reader-title');
+      var prose = document.querySelector('.prose');
+      var texto = (title ? title.textContent.trim() + '. ' : '') + (prose ? prose.innerText : '');
+      if (!texto.trim()) { toast('No hay texto para leer'); return; }
+
+      var partes = trozos(texto);
+      hablando = true;
+      btn.classList.add('is-on');
+      if (label) label.textContent = 'Detener';
+
+      partes.forEach(function (parte, i) {
+        var u = new SpeechSynthesisUtterance(parte);
+        u.lang = 'es-AR';
+        u.rate = 1;
+        if (i === partes.length - 1) { u.onend = parar; }
+        u.onerror = parar;
+        synth.speak(u);
+      });
+    });
+
+    // Al salir de la página no queremos que siga hablando.
+    window.addEventListener('pagehide', parar);
+  });
+
   /* ---------- atajos del lector ---------- */
   safe('reader-keys', function () {
     var reader = $('.reader');

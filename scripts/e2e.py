@@ -56,6 +56,16 @@ def text(page):
 def run_mobile(browser):
     print("\n== iPhone (393x852) ==")
     ctx = browser.new_context(**IPHONE, permissions=["clipboard-read", "clipboard-write"])
+    # Voz simulada: no se puede escuchar audio en el test, pero sí comprobar
+    # que la nota se parte en frases y se manda a leer.
+    ctx.add_init_script("""
+      window.__spoken = [];
+      window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+      Object.defineProperty(window, "speechSynthesis", { value: {
+        speak: function (u) { window.__spoken.push(u.text); },
+        cancel: function () { window.__spokenCanceled = true; }
+      }});
+    """)
     page = ctx.new_page()
     page.on("pageerror", lambda e: errors_js.append(str(e)))
     page.on("console", lambda m: errors_js.append(m.text) if m.type == "error" else None)
@@ -170,6 +180,19 @@ def run_mobile(browser):
     check("marcar leído responde", page.locator(".toast").count() >= 0)
     page.keyboard.press("Escape")
     page.wait_for_timeout(250)
+
+    # escuchar la nota
+    page.locator(".fab").click()
+    page.wait_for_timeout(300)
+    page.evaluate("""() => document.querySelector("[data-action='listen']").click()""")
+    page.wait_for_timeout(400)
+    partes = page.evaluate("window.__spoken.length")
+    check("escuchar la nota la lee en frases", partes and partes > 0, f"{partes} partes")
+    check("el botón pasa a detener", "Detener" in page.locator("[data-label='listen']").inner_text())
+    page.evaluate("""() => document.querySelector("[data-action='listen']").click()""")
+    page.wait_for_timeout(200)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(200)
 
     # etiqueta: agregar y quitar
     page.locator(".fab").click()
@@ -301,6 +324,9 @@ def run_desktop(browser):
     visit(page, "/feeds", 0.8)
     check("feeds tiene alta de feed", page.locator(".feeds-add").count() == 1)
     check("feeds tiene botón de quitar", page.locator(".feed-remove").count() > 10)
+    check("feeds deja cambiar de categoría", page.locator("select.feed-cat-select").count() > 10)
+    opml = page.request.get(BASE + "/opml")
+    check("el OPML se descarga", opml.ok and "<opml" in opml.text())
 
     ctx.close()
 

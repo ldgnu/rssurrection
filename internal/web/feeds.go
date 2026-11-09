@@ -1,9 +1,12 @@
 package web
 
 import (
+	"fmt"
+	"html"
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/ldgnu/rssurrection/internal/freshrss"
 )
@@ -110,6 +113,11 @@ func (s *Server) handleRenameFeed(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/feeds?sort="+sortMode+"&error=1", http.StatusSeeOther)
 		return
 	}
+	if _, viene := r.PostForm["category"]; viene {
+		if err := s.src.MoveFeed(r.Context(), id, r.PostFormValue("category")); err != nil {
+			s.log.Warn("move feed failed", "kind", freshrss.Kind(err), "error", err)
+		}
+	}
 	if err := s.src.RenameFeed(r.Context(), id, title); err != nil {
 		s.log.Warn("rename feed failed", "kind", freshrss.Kind(err), "error", err)
 		http.Redirect(w, r, "/feeds?sort="+sortMode+"&error=1", http.StatusSeeOther)
@@ -201,4 +209,107 @@ func (s *Server) renderFeeds(w http.ResponseWriter, r *http.Request, data feedsD
 		s.log.Error("render feeds failed", "error", err)
 		http.Error(w, "error interno", http.StatusInternalServerError)
 	}
+}
+
+func (s *Server) handleMoveFeed(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.FreshRSS.Configured() {
+		http.Error(w, "freshrss not configured", http.StatusServiceUnavailable)
+		return
+	}
+	if !sameOrigin(r) {
+		http.Error(w, "cross-origin request refused", http.StatusForbidden)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad form", http.StatusBadRequest)
+		return
+	}
+	id := strings.TrimSpace(r.PostFormValue("id"))
+	category := strings.TrimSpace(r.PostFormValue("category"))
+	sortMode := r.PostFormValue("sort")
+	if sortMode == "" {
+		sortMode = "name"
+	}
+	if id == "" {
+		http.Redirect(w, r, "/feeds?sort="+sortMode+"&error=1", http.StatusSeeOther)
+		return
+	}
+	if err := s.src.MoveFeed(r.Context(), id, category); err != nil {
+		s.log.Warn("move feed failed", "kind", freshrss.Kind(err), "error", err)
+		http.Redirect(w, r, "/feeds?sort="+sortMode+"&error=1", http.StatusSeeOther)
+		return
+	}
+	s.invalidateTags()
+	http.Redirect(w, r, "/feeds?sort="+sortMode+"&ok=move", http.StatusSeeOther)
+}
+
+// handleOPML exports the subscriptions as OPML 2.0, grouped by category, so the
+// list can be backed up or moved to another reader.
+func (s *Server) handleOPML(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.FreshRSS.Configured() {
+		http.Error(w, "freshrss not configured", http.StatusServiceUnavailable)
+		return
+	}
+	subs, err := s.src.Subscriptions(r.Context())
+	if err != nil {
+		s.log.Warn("opml export failed", "kind", freshrss.Kind(err), "error", err)
+		http.Error(w, "no se pudieron leer las suscripciones", http.StatusBadGateway)
+		return
+	}
+
+	byCat := map[string][]freshrss.Subscription{}
+	var cats []string
+	for _, sub := range subs {
+		cat := ""
+		if len(sub.Categories) > 0 {
+			cat = sub.Categories[0].Label
+		}
+		if _, ok := byCat[cat]; !ok {
+			cats = append(cats, cat)
+		}
+		byCat[cat] = append(byCat[cat], sub)
+	}
+	sort.Slice(cats, func(i, j int) bool {
+		if cats[i] == "" {
+			return false
+		}
+		if cats[j] == "" {
+			return true
+		}
+		return strings.ToLower(cats[i]) < strings.ToLower(cats[j])
+	})
+
+	var b strings.Builder
+	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
+	b.WriteString(`<opml version="2.0">` + "\n  <head>\n")
+	b.WriteString("    <title>RSSurrection</title>\n")
+	b.WriteString("    <dateCreated>" + time.Now().UTC().Format(time.RFC1123Z) + "</dateCreated>\n")
+	b.WriteString("  </head>\n  <body>\n")
+	writeOutline := func(indent string, sub freshrss.Subscription) {
+		fmt.Fprintf(&b, `%s<outline type="rss" text="%s" title="%s" xmlUrl="%s"`,
+			indent, html.EscapeString(sub.Title), html.EscapeString(sub.Title), html.EscapeString(sub.URL))
+		if sub.HTMLURL != "" {
+			fmt.Fprintf(&b, ` htmlUrl="%s"`, html.EscapeString(sub.HTMLURL))
+		}
+		b.WriteString(" />\n")
+	}
+	for _, cat := range cats {
+		if cat == "" {
+			for _, sub := range byCat[cat] {
+				writeOutline("    ", sub)
+			}
+			continue
+		}
+		fmt.Fprintf(&b, `    <outline text="%s" title="%s">`+"\n", html.EscapeString(cat), html.EscapeString(cat))
+		for _, sub := range byCat[cat] {
+			writeOutline("      ", sub)
+		}
+		b.WriteString("    </outline>\n")
+	}
+	b.WriteString("  </body>\n</opml>\n")
+
+	w.Header().Set("Content-Type", "text/x-opml; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="rssurrection-feeds.opml"`)
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write([]byte(b.String()))
 }
