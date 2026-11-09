@@ -369,6 +369,31 @@ func (c *Client) get(ctx context.Context, op, path string, q url.Values, out any
 	}
 }
 
+// postWriteBody is postWrite but returns the response body, for endpoints that
+// report success inside the JSON instead of in the status code.
+func (c *Client) postWriteBody(ctx context.Context, op, path string, form url.Values) ([]byte, error) {
+	for attempt := 0; ; attempt++ {
+		auth, err := c.authToken(ctx)
+		if err != nil {
+			return nil, err
+		}
+		token, err := c.writeToken(ctx)
+		if err != nil {
+			return nil, err
+		}
+		form.Set("T", token)
+		body, err := c.do(ctx, op, http.MethodPost, path, nil, form, auth)
+		if err != nil {
+			if attempt == 0 && isAuthFailure(err) {
+				c.invalidateAuth()
+				continue
+			}
+			return nil, err
+		}
+		return body, nil
+	}
+}
+
 func (c *Client) postWrite(ctx context.Context, op, path string, form url.Values) error {
 	for attempt := 0; ; attempt++ {
 		auth, err := c.authToken(ctx)
@@ -664,7 +689,27 @@ func (c *Client) QuickAdd(ctx context.Context, feedURL string) error {
 	}
 	form := url.Values{}
 	form.Set("quickadd", u.String())
-	return c.postWrite(ctx, "quickadd", "/reader/api/0/subscription/quickadd", form)
+	body, err := c.postWriteBody(ctx, "quickadd", "/reader/api/0/subscription/quickadd", form)
+	if err != nil {
+		return err
+	}
+	// FreshRSS answers 200 even when it refuses the feed; the verdict is in
+	// the JSON.
+	var res struct {
+		NumResults int    `json:"numResults"`
+		Error      string `json:"error"`
+	}
+	if len(body) > 0 {
+		_ = json.Unmarshal(body, &res)
+	}
+	if res.Error != "" || res.NumResults == 0 {
+		msg := res.Error
+		if msg == "" {
+			msg = "freshRSS no agregó el feed"
+		}
+		return apiErr("quickadd", 0, ErrBadRequest, msg)
+	}
+	return nil
 }
 
 // Unsubscribe removes a feed from FreshRSS.

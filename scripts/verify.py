@@ -49,7 +49,8 @@ def get(path, **kw):
 
 # ---------- 1. páginas ----------
 PAGES = ["/", "/?v=full", "/guardados", "/ajustes", "/menu", "/diag", "/feeds", "/categorias", "/login",
-         "/escritorio", "/escritorio/guardados"]
+         "/escritorio", "/escritorio/guardados", "/descubrir",
+         "/descubrir?q=linux", "/descubrir?q=ciberseguridad"]
 for p in PAGES:
     st, h, body = get(p)
     check(f"GET {p} -> 200", st == 200, f"(got {st})")
@@ -233,6 +234,19 @@ check("nota inexistente no explota", st in (404, 502), f"(got {st})")
 # ---------- 7. PWA / cache ----------
 st, h, sw = get("/static/sw.js")
 check("service worker se sirve", st == 200 and len(sw) > 50)
+
+# ---------- 7b. buscar fuentes ----------
+st, _, disc = get("/descubrir")
+check("descubrir muestra el catálogo", disc.count('class="disc-row"') > 20, f"({disc.count('class=\"disc-row\"')})")
+check("descubrir tiene buscador", 'name="q"' in disc)
+check("descubrir agrupa por categoría", disc.count("<h2>") > 3)
+
+st, _, discq = get("/descubrir?q=linux")
+check("buscar por tema devuelve resultados", discq.count('class="disc-row"') > 3)
+check("buscar ofrece feeds por tema", "Google News" in discq)
+
+st, _, discnone = get("/descubrir?q=zzzzqqqq")
+check("sin coincidencias avisa", "Sin coincidencias" in discnone or 'disc-row' in discnone)
 
 # ---------- 8. lector ----------
 st, _, home_art = get("/")

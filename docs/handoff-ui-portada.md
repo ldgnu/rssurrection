@@ -53,6 +53,20 @@ Front (CSS/JS/plantillas) y dos campos nuevos en el modelo de la vista:
   baja, verificando que la cuenta quedara como estaba. Etiquetas probadas
   sobre una nota real (agregar, ver, quitar).
 
+## Buscador de fuentes (Etapa 10)
+
+- `GET /descubrir?q=` — catálogo embebido (`internal/discover/catalog.json`,
+  70 feeds), búsqueda sin acentos y agrupada por categoría.
+- Si `q` parece una dirección, `discover.Site` baja la página y busca
+  `<link rel="alternate" type="application/rss+xml|atom+xml">`; si no hay,
+  sondea `/feed`, `/rss`, `/rss.xml`, `/feed.xml`, `/atom.xml`, `/index.xml`.
+- **Toda descarga usa `media.GuardedClient()`**: mismas reglas SSRF que el
+  proxy (solo IPs públicas, sin credenciales en la URL, 512 KB y 12 s de tope).
+- Los feeds por tema son URLs públicas de Google News y Bing News: no hay
+  scraping ni API key.
+- `subscription/quickadd` responde 200 aunque falle: ahora se lee el JSON y se
+  devuelve error si `numResults` es 0.
+
 ## Proxy de imágenes con resize (Etapa 9)
 
 - `/img?u=…&w=640&k=…`: el ancho viaja **firmado** (`Sign(raw + "|" + w)`), así

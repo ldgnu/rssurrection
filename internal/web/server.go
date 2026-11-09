@@ -109,12 +109,12 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	s.limiter = &loginLimiter{fails: make(map[string][]time.Time)}
 	s.assetVer = s.assetVersion()
 	s.pages = make(map[string]*template.Template, 4)
-	for _, name := range []string{"home", "setup", "diag", "error", "article", "feeds", "categorias", "ajustes", "menu", "login", "acciones", "escritorio"} {
+	for _, name := range []string{"home", "setup", "diag", "error", "article", "feeds", "categorias", "ajustes", "menu", "login", "acciones", "escritorio", "descubrir"} {
 		files := []string{"templates/layout.html", "templates/" + name + ".html"}
 		if name == "home" {
 			files = append(files, "templates/cards.html")
 		}
-		if name == "feeds" || name == "ajustes" || name == "categorias" {
+		if name == "feeds" || name == "ajustes" || name == "categorias" || name == "descubrir" {
 			// Estas páginas también viven dentro del armazón de escritorio.
 			files = []string{"templates/layout-desk.html", "templates/" + name + ".html"}
 		}
@@ -148,6 +148,7 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	mux.HandleFunc("GET /escritorio", s.handleDesktop)
 	mux.HandleFunc("GET /escritorio/guardados", s.handleDesktopSaved)
 	mux.HandleFunc("GET /feeds", s.handleFeeds)
+	mux.HandleFunc("GET /descubrir", s.handleDiscover)
 	mux.HandleFunc("GET /categorias", s.handleCategories)
 	mux.HandleFunc("GET /regional", s.handleRegional)
 	mux.HandleFunc("GET /ajustes", s.handleSettings)
@@ -382,7 +383,7 @@ func (s *Server) invalidateTags() {
 	s.catsMu.Unlock()
 }
 
-func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page string, data pageData) {
+func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page string, data any) {
 	t, ok := s.pages[page]
 	if !ok {
 		http.Error(w, "template missing", http.StatusInternalServerError)

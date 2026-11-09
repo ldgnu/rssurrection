@@ -63,6 +63,11 @@ func New(secret string) *Proxy {
 	}
 }
 
+// GuardedClient returns an HTTP client that refuses to connect to private
+// addresses. Other packages use it so every outbound request keeps the same
+// SSRF protection as the image proxy.
+func GuardedClient() *http.Client { return newClient() }
+
 func newClient() *http.Client {
 	dialer := &net.Dialer{
 		Timeout: 5 * time.Second,

@@ -1,0 +1,608 @@
+[
+ {
+  "name": "Ars Technica",
+  "url": "https://feeds.arstechnica.com/arstechnica/index",
+  "category": "Tecnología",
+  "tags": [
+   "tech",
+   "noticias"
+  ]
+ },
+ {
+  "name": "The Verge",
+  "url": "https://www.theverge.com/rss/index.xml",
+  "category": "Tecnología",
+  "tags": [
+   "tech",
+   "gadgets"
+  ]
+ },
+ {
+  "name": "Hacker News",
+  "url": "https://hnrss.org/frontpage",
+  "category": "Tecnología",
+  "tags": [
+   "programación",
+   "startups"
+  ]
+ },
+ {
+  "name": "TechCrunch",
+  "url": "https://techcrunch.com/feed/",
+  "category": "Tecnología",
+  "tags": [
+   "startups",
+   "negocios"
+  ]
+ },
+ {
+  "name": "Wired",
+  "url": "https://www.wired.com/feed/rss",
+  "category": "Tecnología",
+  "tags": [
+   "tech",
+   "cultura"
+  ]
+ },
+ {
+  "name": "Engadget",
+  "url": "https://www.engadget.com/rss.xml",
+  "category": "Tecnología",
+  "tags": [
+   "gadgets"
+  ]
+ },
+ {
+  "name": "Slashdot",
+  "url": "https://rss.slashdot.org/Slashdot/slashdotMain",
+  "category": "Tecnología",
+  "tags": [
+   "linux",
+   "open source"
+  ]
+ },
+ {
+  "name": "Lobsters",
+  "url": "https://lobste.rs/rss",
+  "category": "Programación",
+  "tags": [
+   "dev",
+   "open source"
+  ]
+ },
+ {
+  "name": "GitHub Blog",
+  "url": "https://github.blog/feed/",
+  "category": "Programación",
+  "tags": [
+   "git",
+   "dev"
+  ]
+ },
+ {
+  "name": "Stack Overflow Blog",
+  "url": "https://stackoverflow.blog/feed/",
+  "category": "Programación",
+  "tags": [
+   "dev"
+  ]
+ },
+ {
+  "name": "CSS-Tricks",
+  "url": "https://css-tricks.com/feed/",
+  "category": "Diseño web",
+  "tags": [
+   "css",
+   "frontend"
+  ]
+ },
+ {
+  "name": "Smashing Magazine",
+  "url": "https://www.smashingmagazine.com/feed/",
+  "category": "Diseño web",
+  "tags": [
+   "css",
+   "ux"
+  ]
+ },
+ {
+  "name": "MDN Blog",
+  "url": "https://developer.mozilla.org/en-US/blog/rss.xml",
+  "category": "Diseño web",
+  "tags": [
+   "web",
+   "docs"
+  ]
+ },
+ {
+  "name": "Go Blog",
+  "url": "https://go.dev/blog/feed.atom",
+  "category": "Programación",
+  "tags": [
+   "golang"
+  ]
+ },
+ {
+  "name": "Rust Blog",
+  "url": "https://blog.rust-lang.org/feed.xml",
+  "category": "Programación",
+  "tags": [
+   "rust"
+  ]
+ },
+ {
+  "name": "Krebs on Security",
+  "url": "https://krebsonsecurity.com/feed/",
+  "category": "Ciberseguridad",
+  "tags": [
+   "seguridad"
+  ]
+ },
+ {
+  "name": "BleepingComputer",
+  "url": "https://www.bleepingcomputer.com/feed/",
+  "category": "Ciberseguridad",
+  "tags": [
+   "seguridad",
+   "malware"
+  ]
+ },
+ {
+  "name": "The Hacker News",
+  "url": "https://feeds.feedburner.com/TheHackersNews",
+  "category": "Ciberseguridad",
+  "tags": [
+   "seguridad"
+  ]
+ },
+ {
+  "name": "Schneier on Security",
+  "url": "https://www.schneier.com/feed/atom/",
+  "category": "Ciberseguridad",
+  "tags": [
+   "seguridad",
+   "criptografía"
+  ]
+ },
+ {
+  "name": "Troy Hunt",
+  "url": "https://www.troyhunt.com/rss/",
+  "category": "Ciberseguridad",
+  "tags": [
+   "seguridad"
+  ]
+ },
+ {
+  "name": "SANS ISC",
+  "url": "https://isc.sans.edu/rssfeed.xml",
+  "category": "Ciberseguridad",
+  "tags": [
+   "seguridad",
+   "incidentes"
+  ]
+ },
+ {
+  "name": "CISA Advisories",
+  "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+  "category": "Ciberseguridad",
+  "tags": [
+   "cve",
+   "advisories"
+  ]
+ },
+ {
+  "name": "LWN.net",
+  "url": "https://lwn.net/headlines/rss",
+  "category": "Linux",
+  "tags": [
+   "kernel",
+   "linux"
+  ]
+ },
+ {
+  "name": "Phoronix",
+  "url": "https://www.phoronix.com/rss.php",
+  "category": "Linux",
+  "tags": [
+   "hardware",
+   "kernel"
+  ]
+ },
+ {
+  "name": "OMG! Ubuntu",
+  "url": "https://www.omgubuntu.co.uk/feed",
+  "category": "Linux",
+  "tags": [
+   "ubuntu"
+  ]
+ },
+ {
+  "name": "It's FOSS",
+  "url": "https://itsfoss.com/feed/",
+  "category": "Linux",
+  "tags": [
+   "linux",
+   "tutoriales"
+  ]
+ },
+ {
+  "name": "Android Authority",
+  "url": "https://www.androidauthority.com/feed/",
+  "category": "Android",
+  "tags": [
+   "android"
+  ]
+ },
+ {
+  "name": "9to5Google",
+  "url": "https://9to5google.com/feed/",
+  "category": "Android",
+  "tags": [
+   "android",
+   "google"
+  ]
+ },
+ {
+  "name": "MacRumors",
+  "url": "https://feeds.macrumors.com/MacRumors-All",
+  "category": "Apple",
+  "tags": [
+   "apple",
+   "mac"
+  ]
+ },
+ {
+  "name": "9to5Mac",
+  "url": "https://9to5mac.com/feed/",
+  "category": "Apple",
+  "tags": [
+   "apple"
+  ]
+ },
+ {
+  "name": "Daring Fireball",
+  "url": "https://daringfireball.net/feeds/main",
+  "category": "Apple",
+  "tags": [
+   "apple",
+   "opinión"
+  ]
+ },
+ {
+  "name": "Six Colors",
+  "url": "https://sixcolors.com/feed/",
+  "category": "Apple",
+  "tags": [
+   "apple"
+  ]
+ },
+ {
+  "name": "NASA",
+  "url": "https://www.nasa.gov/feed/",
+  "category": "Ciencia",
+  "tags": [
+   "espacio"
+  ]
+ },
+ {
+  "name": "ScienceDaily",
+  "url": "https://www.sciencedaily.com/rss/all.xml",
+  "category": "Ciencia",
+  "tags": [
+   "ciencia"
+  ]
+ },
+ {
+  "name": "Nature",
+  "url": "https://www.nature.com/nature.rss",
+  "category": "Ciencia",
+  "tags": [
+   "ciencia",
+   "investigación"
+  ]
+ },
+ {
+  "name": "Quanta Magazine",
+  "url": "https://www.quantamagazine.org/feed/",
+  "category": "Ciencia",
+  "tags": [
+   "matemática",
+   "física"
+  ]
+ },
+ {
+  "name": "MIT News",
+  "url": "https://news.mit.edu/rss/feed",
+  "category": "Ciencia",
+  "tags": [
+   "investigación"
+  ]
+ },
+ {
+  "name": "arXiv cs.AI",
+  "url": "http://export.arxiv.org/rss/cs.AI",
+  "category": "IA",
+  "tags": [
+   "papers",
+   "ia"
+  ]
+ },
+ {
+  "name": "InfoQ",
+  "url": "https://feed.infoq.com/",
+  "category": "Programación",
+  "tags": [
+   "arquitectura",
+   "dev"
+  ]
+ },
+ {
+  "name": "CNCF Blog",
+  "url": "https://www.cncf.io/feed/",
+  "category": "DevOps",
+  "tags": [
+   "kubernetes",
+   "cloud"
+  ]
+ },
+ {
+  "name": "Kubernetes Blog",
+  "url": "https://kubernetes.io/feed.xml",
+  "category": "DevOps",
+  "tags": [
+   "kubernetes"
+  ]
+ },
+ {
+  "name": "Docker Blog",
+  "url": "https://www.docker.com/blog/feed/",
+  "category": "DevOps",
+  "tags": [
+   "docker"
+  ]
+ },
+ {
+  "name": "Cloudflare Blog",
+  "url": "https://blog.cloudflare.com/rss/",
+  "category": "DevOps",
+  "tags": [
+   "redes",
+   "cloud"
+  ]
+ },
+ {
+  "name": "AWS News Blog",
+  "url": "https://aws.amazon.com/blogs/aws/feed/",
+  "category": "DevOps",
+  "tags": [
+   "aws",
+   "cloud"
+  ]
+ },
+ {
+  "name": "Google Cloud Blog",
+  "url": "https://cloudblog.withgoogle.com/rss/",
+  "category": "DevOps",
+  "tags": [
+   "gcp",
+   "cloud"
+  ]
+ },
+ {
+  "name": "selfh.st",
+  "url": "https://selfh.st/rss/",
+  "category": "Self-hosted",
+  "tags": [
+   "selfhosted",
+   "homelab"
+  ]
+ },
+ {
+  "name": "r/selfhosted",
+  "url": "https://www.reddit.com/r/selfhosted/.rss",
+  "category": "Self-hosted",
+  "tags": [
+   "reddit",
+   "selfhosted"
+  ]
+ },
+ {
+  "name": "Debian News",
+  "url": "https://www.debian.org/News/news",
+  "category": "Linux",
+  "tags": [
+   "debian"
+  ]
+ },
+ {
+  "name": "Arch Linux News",
+  "url": "https://archlinux.org/feeds/news/",
+  "category": "Linux",
+  "tags": [
+   "arch"
+  ]
+ },
+ {
+  "name": "Ubuntu Blog",
+  "url": "https://ubuntu.com/blog/feed",
+  "category": "Linux",
+  "tags": [
+   "ubuntu"
+  ]
+ },
+ {
+  "name": "Fedora Magazine",
+  "url": "https://fedoramagazine.org/feed/",
+  "category": "Linux",
+  "tags": [
+   "fedora"
+  ]
+ },
+ {
+  "name": "Infobae",
+  "url": "https://www.infobae.com/arc/outboundfeeds/rss/",
+  "category": "Argentina",
+  "tags": [
+   "noticias",
+   "ar"
+  ]
+ },
+ {
+  "name": "La Nación",
+  "url": "https://www.lanacion.com.ar/arc/outboundfeeds/rss/",
+  "category": "Argentina",
+  "tags": [
+   "noticias",
+   "ar"
+  ]
+ },
+ {
+  "name": "Clarín",
+  "url": "https://www.clarin.com/rss/lo-ultimo/",
+  "category": "Argentina",
+  "tags": [
+   "noticias",
+   "ar"
+  ]
+ },
+ {
+  "name": "Perfil",
+  "url": "https://www.perfil.com/feed",
+  "category": "Argentina",
+  "tags": [
+   "noticias",
+   "ar"
+  ]
+ },
+ {
+  "name": "Ámbito",
+  "url": "https://www.ambito.com/rss/home.xml",
+  "category": "Argentina",
+  "tags": [
+   "economía",
+   "ar"
+  ]
+ },
+ {
+  "name": "Chequeado",
+  "url": "https://chequeado.com/feed/",
+  "category": "Argentina",
+  "tags": [
+   "fact checking",
+   "ar"
+  ]
+ },
+ {
+  "name": "Cenital",
+  "url": "https://cenital.com/feed/",
+  "category": "Argentina",
+  "tags": [
+   "política",
+   "ar"
+  ]
+ },
+ {
+  "name": "Pitchfork",
+  "url": "https://pitchfork.com/feed/feed-news/rss",
+  "category": "Música",
+  "tags": [
+   "música",
+   "indie"
+  ]
+ },
+ {
+  "name": "XLR8R",
+  "url": "https://xlr8r.com/feed/",
+  "category": "Música",
+  "tags": [
+   "electrónica"
+  ]
+ },
+ {
+  "name": "Eurogamer",
+  "url": "https://www.eurogamer.net/feed",
+  "category": "Juegos",
+  "tags": [
+   "gaming"
+  ]
+ },
+ {
+  "name": "Rock Paper Shotgun",
+  "url": "https://www.rockpapershotgun.com/feed",
+  "category": "Juegos",
+  "tags": [
+   "gaming",
+   "pc"
+  ]
+ },
+ {
+  "name": "Python Blog",
+  "url": "https://blog.python.org/feeds/posts/default?alt=rss",
+  "category": "Programación",
+  "tags": [
+   "python"
+  ]
+ },
+ {
+  "name": "The New Stack",
+  "url": "https://thenewstack.io/feed/",
+  "category": "DevOps",
+  "tags": [
+   "cloud",
+   "devops"
+  ]
+ },
+ {
+  "name": "PC Gamer",
+  "url": "https://www.pcgamer.com/rss/",
+  "category": "Juegos",
+  "tags": [
+   "gaming",
+   "pc"
+  ]
+ },
+ {
+  "name": "El Diario AR",
+  "url": "https://www.eldiarioar.com/rss/",
+  "category": "Argentina",
+  "tags": [
+   "noticias",
+   "ar"
+  ]
+ },
+ {
+  "name": "Django Blog",
+  "url": "https://www.djangoproject.com/rss/weblog/",
+  "category": "Programación",
+  "tags": [
+   "python",
+   "django"
+  ]
+ },
+ {
+  "name": "Simon Willison",
+  "url": "https://simonwillison.net/atom/everything/",
+  "category": "IA",
+  "tags": [
+   "llm",
+   "python"
+  ]
+ },
+ {
+  "name": "Hacker News Best",
+  "url": "https://hnrss.org/best",
+  "category": "Tecnología",
+  "tags": [
+   "hn"
+  ]
+ },
+ {
+  "name": "Ubuntu Security Notices",
+  "url": "https://ubuntu.com/security/notices/rss.xml",
+  "category": "Ciberseguridad",
+  "tags": [
+   "cve",
+   "ubuntu"
+  ]
+ }
+]

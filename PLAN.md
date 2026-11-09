@@ -41,6 +41,11 @@
   decodifica WebP. Las imágenes de `og:image` (a veces de 1 MB) también pasan
   por el resize. Medido: primera pantalla de 3.4 MB a ~79 KB.
 
+- **Etapa 10** — buscador de fuentes: catálogo `internal/discover/catalog.json`
+  (70 feeds verificados con `scripts/check_catalog.py`), autodescubrimiento por
+  `<link rel="alternate">` y sondeo de rutas típicas, y feeds por tema.
+  La descarga usa el cliente con guarda SSRF del proxy de imágenes.
+
 ## Pendiente
 
 - Autenticación propia (cookie `HttpOnly`, `SameSite`, CSRF) antes de exponer

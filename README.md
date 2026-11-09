@@ -35,6 +35,9 @@ Tomadas de una instancia de prueba (contenido público, sin datos personales).
   feeds por URL y quitarlos, con iconos en lugar de texto.
 - Etiquetas por nota: se agregan y quitan desde la hoja de opciones y quedan
   como labels de FreshRSS.
+- **Buscar fuentes** en `/descubrir`: catálogo curado de 70 medios por tema,
+  autodescubrimiento del feed de cualquier sitio que pegues y feeds armados con
+  un tema (Google News o Bing News). Se agregan con un toque.
 - El lector comparte armazón con el resto: barra lateral con secciones en la
   compu y dock abajo en el teléfono, así siempre hay cómo volver.
 - Resumen "de qué trata" con IA, sin spoilers (opcional).

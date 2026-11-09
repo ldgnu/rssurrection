@@ -134,17 +134,31 @@ func (s *Server) handleAddFeed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	feedURL := strings.TrimSpace(r.PostFormValue("url"))
+	next := safeNext(r.PostFormValue("next"), "/feeds")
+	sep := "?"
+	if strings.Contains(next, "?") {
+		sep = "&"
+	}
 	if feedURL == "" {
-		http.Redirect(w, r, "/feeds?error=url", http.StatusSeeOther)
+		http.Redirect(w, r, next+sep+"error=url", http.StatusSeeOther)
 		return
 	}
 	if err := s.src.QuickAdd(r.Context(), feedURL); err != nil {
 		s.log.Warn("add feed failed", "kind", freshrss.Kind(err), "error", err)
-		http.Redirect(w, r, "/feeds?error=add", http.StatusSeeOther)
+		http.Redirect(w, r, next+sep+"error=add", http.StatusSeeOther)
 		return
 	}
 	s.invalidateTags()
-	http.Redirect(w, r, "/feeds?ok=add", http.StatusSeeOther)
+	http.Redirect(w, r, next+sep+"ok=add", http.StatusSeeOther)
+}
+
+// safeNext keeps redirects on this site.
+func safeNext(raw, fallback string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") {
+		return fallback
+	}
+	return raw
 }
 
 // handleRemoveFeed unsubscribes a feed.

@@ -1404,3 +1404,49 @@ body.is-stream .story-card:first-child .story-content {
 }
 /* El extracto sobre foto necesita un poco más de cuerpo. */
 .story-excerpt { color: rgba(255, 255, 255, .84); text-shadow: 0 1px 2px rgba(8, 4, 2, .35); }
+
+/* ================= Buscar fuentes ================= */
+.disc-wrap { max-width: 900px; margin: 0; padding: 32px 44px 80px; }
+.disc-search {
+  display: flex; align-items: center; gap: .55rem;
+  margin: 0 0 1.4rem; padding: 0 .5rem 0 .9rem;
+  min-height: 52px; border-radius: 14px;
+  border: 1px solid var(--line); background: var(--chrome);
+  color: var(--ink-soft);
+}
+.disc-search:focus-within { border-color: var(--accent); }
+.disc-search input {
+  flex: 1; min-width: 0; border: 0; background: transparent;
+  font: inherit; font-size: 1rem; color: var(--ink); padding: 0;
+}
+.disc-search input:focus { outline: none; }
+.disc-clear { color: var(--ink-soft); font-size: 1.3rem; line-height: 1; padding: 0 .2rem; }
+.disc-go { width: 40px; height: 40px; border: 0; background: transparent; }
+.disc-block { margin: 0 0 2rem; }
+.disc-block h2 {
+  font-family: var(--serif); font-size: 1.15rem; font-weight: 600;
+  margin: 0 0 .6rem; padding-bottom: .4rem; border-bottom: 1px solid var(--line);
+}
+.disc-hint { margin: -.3rem 0 .7rem; font-size: .82rem; color: var(--ink-soft); }
+.disc-notice {
+  margin: 0 0 1.2rem; padding: .7rem .9rem; border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--ink); font-size: .9rem;
+}
+.disc-notice.is-bad { background: color-mix(in srgb, #b3261e 12%, transparent); }
+.disc-list { list-style: none; margin: 0; padding: 0; }
+.disc-row {
+  display: flex; align-items: center; gap: .8rem;
+  padding: .6rem 0; border-bottom: 1px solid var(--line);
+}
+.disc-row:last-child { border-bottom: 0; }
+.disc-info { flex: 1; min-width: 0; }
+.disc-name { margin: 0; font-size: .98rem; font-weight: 600; }
+.disc-url {
+  margin: .1rem 0 0; font-size: .76rem; color: var(--ink-soft);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@media (max-width: 900px) {
+  .disc-wrap { padding: 18px 16px 96px; }
+  .disc-row { padding: .55rem 0; }
+}
