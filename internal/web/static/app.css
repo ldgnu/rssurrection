@@ -1396,3 +1396,11 @@ body.is-desk .diag-wrap {
 }
 .label-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .label-add { width: 40px; height: 40px; }
+
+/* La primera tarjeta arrastraba el padding viejo (para el chrome de arriba) y
+   su fecha quedaba debajo del dock. */
+body.is-stream .story-card:first-child .story-content {
+  padding-bottom: calc(6.4rem + env(safe-area-inset-bottom));
+}
+/* El extracto sobre foto necesita un poco más de cuerpo. */
+.story-excerpt { color: rgba(255, 255, 255, .84); text-shadow: 0 1px 2px rgba(8, 4, 2, .35); }
