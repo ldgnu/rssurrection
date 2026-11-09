@@ -150,6 +150,27 @@ def run_mobile(browser):
     check("buscar fuentes devuelve resultados", page.locator(".disc-row").count() > 3)
     check("buscar fuentes ofrece feeds por tema", "Google News" in text(page))
 
+    # una sección por slug
+    visit(page, "/")
+    slug = page.evaluate("""() => { const a = document.querySelector(".chip[href^='/c/']"); return a ? a.getAttribute("href") : null; }""")
+    if slug:
+        visit(page, slug, 1.0)
+        check("una sección carga sus notas", page.locator(".story-card").count() > 0, slug)
+
+    # regional
+    visit(page, "/regional", 1.5)
+    check("regional y mundo carga", page.locator(".story-card, .empty-state").count() > 0)
+
+    # guardados vacío o con notas, sin romperse
+    visit(page, "/guardados", 0.9)
+    check("guardados responde", page.locator(".story-card, .empty").count() > 0)
+
+    # los enlaces de ajustes responden
+    visit(page, "/ajustes", 0.6)
+    hs = page.evaluate("""() => [...document.querySelectorAll(".set-list a, .set-row")].map(a => a.getAttribute("href")).filter(Boolean)""")
+    malos = [f"{h}={page.request.get(BASE + h).status}" for h in hs[:8] if page.request.get(BASE + h).status >= 400]
+    check("los accesos de ajustes responden", not malos and len(hs) >= 4, ",".join(malos))
+
     # temas (ajustes)
     visit(page, "/ajustes")
     before = page.evaluate("document.documentElement.getAttribute('data-theme')")
