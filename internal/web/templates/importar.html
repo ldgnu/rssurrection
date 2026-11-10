@@ -1,0 +1,57 @@
+{{define "content"}}
+<div class="feeds-wrap">
+  <header class="feeds-head">
+    <h1>Importar OPML</h1>
+    <p class="feeds-count">Traé tus feeds desde otro lector</p>
+  </header>
+
+  {{if .DiagErr}}<section class="notice notice-bad"><p>{{.DiagErr}}</p></section>{{end}}
+
+  {{if .Feeds}}
+  <form class="import-form" method="post" action="/feeds/import/apply">
+    <input type="hidden" name="token" value="{{.Token}}">
+
+    <p class="import-summary">
+      <strong>{{.Nuevos}}</strong> para agregar
+      {{if .YaEstan}}· <strong>{{.YaEstan}}</strong> ya están en tu lista{{end}}
+    </p>
+
+    <ul class="import-list">
+      {{range $i, $f := .Feeds}}
+      <li class="import-row{{if $f.Exists}} is-exists{{end}}">
+        <label class="import-main">
+          <input type="checkbox" name="pick" value="{{$i}}" {{if not $f.Exists}}checked{{end}} {{if $f.Exists}}disabled{{end}}>
+          <span class="import-body">
+            <span class="import-title">{{$f.Title}}</span>
+            <span class="import-url">{{$f.URL}}</span>
+            {{if $f.Category}}<span class="import-cat">{{$f.Category}}</span>{{end}}
+            {{if $f.Exists}}<span class="import-state">ya lo tenés</span>{{end}}
+          </span>
+        </label>
+      </li>
+      {{end}}
+    </ul>
+
+    <div class="import-actions">
+      <button class="theme-btn" type="submit">Agregar seleccionados</button>
+      <a class="import-cancel" href="/feeds">Cancelar</a>
+    </div>
+  </form>
+  {{else}}
+  <form class="import-upload" method="post" action="/feeds/import" enctype="multipart/form-data">
+    <label class="import-drop">
+      <span class="import-drop-title">Elegí el archivo OPML</span>
+      <span class="import-drop-sub">El que exporta FreshRSS, Feedly, Inoreader o cualquier lector. Hasta {{.Maximo}} feeds y 2 MB.</span>
+      <input class="import-file" type="file" name="opml" accept=".opml,.xml,text/xml,application/xml" required data-file-label="import-file-name">
+      <span class="import-drop-row">
+        <span class="import-drop-btn">Elegir archivo</span>
+        <span class="import-file-name" id="import-file-name">Ningún archivo elegido</span>
+      </span>
+    </label>
+    <button class="theme-btn" type="submit">Ver qué trae</button>
+  </form>
+  {{end}}
+
+  <p class="cats-foot"><a href="/feeds">Volver a Feeds</a></p>
+</div>
+{{end}}

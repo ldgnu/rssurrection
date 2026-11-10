@@ -47,6 +47,19 @@ def get(path, **kw):
     return req(path, **kw)
 
 
+def post_form(path, data, origin=None):
+    body = urllib.parse.urlencode(data).encode()
+    hdrs = {"Content-Type": "application/x-www-form-urlencoded"}
+    if origin:
+        hdrs["Origin"] = origin
+    r = urllib.request.Request(BASE + path, data=body, headers=hdrs, method="POST")
+    try:
+        with urllib.request.urlopen(r) as resp:
+            return resp.status
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
 # ---------- 1. páginas ----------
 PAGES = ["/", "/?v=full", "/guardados", "/ajustes", "/menu", "/diag", "/feeds", "/categorias", "/login",
          "/escritorio", "/escritorio/guardados", "/descubrir",
@@ -79,20 +92,17 @@ stO, hO, opml = get("/opml")
 check("exporta OPML", stO == 200 and "<opml" in opml and "xmlUrl=" in opml)
 check("OPML se descarga como archivo", "attachment" in hO.get("Content-Disposition", ""))
 check("feeds enlaza el OPML", 'href="/opml"' in get("/feeds")[2])
+stI, _, imp = get("/feeds/import")
+check("la página de importar carga", stI == 200 and 'action="/feeds/import"' in imp)
+check("importar acepta archivos", 'enctype="multipart/form-data"' in imp and 'name="opml"' in imp)
+check("feeds enlaza importar", 'href="/feeds/import"' in get("/feeds")[2])
+stBad = post_form("/feeds/import", {"nada": "1"}, origin=BASE)
+check("importar sin archivo avisa", stBad == 200)
+stX = post_form("/feeds/import", {"nada": "1"}, origin="https://evil.example")
+check("importar rechaza otro origen", stX == 403, f"(got {stX})")
+stTok = post_form("/feeds/import/apply", {"token": "noexiste", "pick": "0"}, origin=BASE)
+check("importar con token vencido vuelve al formulario", stTok in (200, 303), f"(got {stTok})")
 check("feeds deja elegir categoría", 'name="category"' in get("/feeds")[2] and "feed-cat-select" in get("/feeds")[2])
-def post_form(path, data, origin=None):
-    body = urllib.parse.urlencode(data).encode()
-    hdrs = {"Content-Type": "application/x-www-form-urlencoded"}
-    if origin:
-        hdrs["Origin"] = origin
-    r = urllib.request.Request(BASE + path, data=body, headers=hdrs, method="POST")
-    try:
-        with urllib.request.urlopen(r) as resp:
-            return resp.status
-    except urllib.error.HTTPError as e:
-        return e.code
-
-
 stMv = post_form("/feeds/move", {"id": "1", "category": "x"}, origin="https://evil.example")
 check("mover feed rechaza otro origen", stMv == 403, f"(got {stMv})")
 check("feeds permite agregar", 'action="/feeds/add"' in get("/feeds")[2])
@@ -131,15 +141,15 @@ check("todos los enlaces internos del home responden", not broken, str(broken[:6
 
 # ---------- 1b. imágenes redimensionadas ----------
 st, _, home2 = get("/")
-m = re.search(r'src="(/img[^"]*?w=640[^"]*)"', home2)
-check("las tapas piden 640px", bool(m))
+m = re.search(r'src="(/img[^"]*?w=800[^"]*)"', home2)
+check("las tapas piden 800px", bool(m))
 if m:
     src = m.group(1).replace("&amp;", "&")
     st, h, data = get(src)
     check("la tapa redimensionada responde", st == 200, f"(got {st})")
     check("la tapa viene como jpeg", h.get("Content-Type", "").startswith("image/jpeg"), h.get("Content-Type", ""))
     check("la tapa pesa menos de 120KB", len(data) < 120 * 1024, f"({len(data)} bytes)")
-    tampered = src.replace("w=640", "w=320")
+    tampered = src.replace("w=800", "w=320")
     st2, _, _ = get(tampered)
     check("el ancho está firmado", st2 == 400, f"(got {st2})")
 

@@ -56,6 +56,8 @@ type DataSource interface {
 
 // Server holds the HTTP handlers and rendered templates.
 type Server struct {
+	importMu     sync.Mutex
+	imports      map[string]*importJob
 	unreadMu     sync.Mutex
 	unreadAt     time.Time
 	unreadCounts map[string]int
@@ -116,7 +118,7 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	s.limiter = &loginLimiter{fails: make(map[string][]time.Time)}
 	s.assetVer = s.assetVersion()
 	s.pages = make(map[string]*template.Template, 4)
-	for _, name := range []string{"home", "setup", "diag", "error", "article", "feeds", "categorias", "ajustes", "menu", "login", "acciones", "escritorio", "descubrir"} {
+	for _, name := range []string{"home", "setup", "diag", "error", "article", "feeds", "categorias", "ajustes", "menu", "login", "acciones", "escritorio", "descubrir", "importar"} {
 		files := []string{"templates/layout.html", "templates/" + name + ".html"}
 		if name == "home" {
 			files = append(files, "templates/cards.html")
@@ -156,6 +158,9 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	mux.HandleFunc("GET /escritorio/guardados", s.handleDesktopSaved)
 	mux.HandleFunc("GET /feeds", s.handleFeeds)
 	mux.HandleFunc("GET /opml", s.handleOPML)
+	mux.HandleFunc("GET /feeds/import", s.handleImportPage)
+	mux.HandleFunc("POST /feeds/import", s.handleImportUpload)
+	mux.HandleFunc("POST /feeds/import/apply", s.handleImportApply)
 	mux.HandleFunc("GET /descubrir", s.handleDiscover)
 	mux.HandleFunc("GET /categorias", s.handleCategories)
 	mux.HandleFunc("GET /regional", s.handleRegional)

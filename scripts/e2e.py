@@ -149,6 +149,29 @@ def run_mobile(browser):
     page.wait_for_timeout(250)
     check("Escape cierra la hoja", page.locator("#sheet.is-open").count() == 0)
 
+    # pulsación larga: opciones de la nota sin abrirla
+    visit(page, "/", 1.0)
+    page.wait_for_timeout(400)
+    page.evaluate("() => document.querySelector('#stream').scrollTo({top: 0, behavior: 'auto'})")
+    page.wait_for_timeout(250)
+    page.evaluate("""() => {
+      const card = document.querySelector(".story-card");
+      const r = card.getBoundingClientRect();
+      card.dispatchEvent(new PointerEvent("pointerdown", {
+        bubbles: true, cancelable: true, pointerId: 1, pointerType: "touch", isPrimary: true,
+        button: 0, buttons: 1, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2
+      }));
+    }""")
+    page.wait_for_timeout(900)
+    check("la pulsación larga abre las opciones", page.locator(".mini-sheet.is-open").count() == 1)
+    check("la hoja dice qué nota es", len(page.locator(".mini-title").inner_text()) > 10)
+    check("el toque largo no navega", "/a/" not in page.url)
+    opciones = page.locator(".mini-item").all_inner_texts()
+    check("ofrece guardar, leída y abrir", any("Guardar" in o for o in opciones) and any("leída" in o for o in opciones) and any("Abrir" in o for o in opciones), str(opciones))
+    page.locator('[data-mini="close"]').click()
+    page.wait_for_timeout(300)
+    check("la hoja se cierra", page.locator(".mini-sheet.is-open").count() == 0)
+
     # guardar / quitar de una tarjeta, sea cual sea el estado previo
     key = page.evaluate("document.querySelector('.story-link').getAttribute('data-key')")
     was_starred = page.evaluate("document.querySelector('.card-like').getAttribute('data-starred')") == "1"
@@ -368,6 +391,20 @@ def run_desktop(browser):
     check("feeds deja cambiar de categoría", page.locator("select.feed-cat-select").count() > 10)
     opml = page.request.get(BASE + "/opml")
     check("el OPML se descarga", opml.ok and "<opml" in opml.text())
+
+    # importar OPML: subir el propio archivo tiene que reconocer que ya está todo
+    page.goto(BASE + "/feeds/import", wait_until="domcontentloaded")
+    page.wait_for_timeout(500)
+    check("la pantalla de importar carga", page.locator(".import-drop").count() == 1)
+    page.set_input_files(".import-file", files=[{
+        "name": "mis-feeds.opml", "mimeType": "text/xml", "buffer": opml.body(),
+    }])
+    page.locator(".import-upload button[type=submit]").click()
+    page.wait_for_load_state("domcontentloaded")
+    page.wait_for_timeout(800)
+    filas = page.locator(".import-row").count()
+    check("el OPML se lee y se previsualiza", filas > 10, f"{filas} feeds")
+    check("reconoce los feeds que ya están", page.locator(".import-row.is-exists").count() > 10)
 
     ctx.close()
 

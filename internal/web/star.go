@@ -18,6 +18,14 @@ func sameOrigin(r *http.Request) bool {
 	if origin == "" {
 		return true
 	}
+	// Chromium manda "Origin: null" en los formularios multipart aunque sean
+	// del mismo sitio. Un POST de otro sitio tampoco llevaría la cookie de
+	// sesión (SameSite=Lax), así que no habilita nada que un anónimo no pueda
+	// hacer ya.
+	if origin == "null" {
+		site := r.Header.Get("Sec-Fetch-Site")
+		return site != "cross-site" && site != "same-site"
+	}
 	u, err := url.Parse(origin)
 	if err != nil {
 		return false

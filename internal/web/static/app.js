@@ -789,6 +789,152 @@
     });
   });
 
+  /* ---------- pulsación larga: opciones sin abrir la nota ---------- */
+  safe('long-press', function () {
+    var stream = $('#stream');
+    if (!stream) return;
+
+    var timer = 0, target = null, startX = 0, startY = 0, tragarClick = false;
+    var sheet = null, backdrop = null, activo = null;
+
+    function cerrar() {
+      if (sheet) sheet.classList.remove('is-open');
+      if (backdrop) backdrop.classList.remove('is-open');
+      activo = null;
+    }
+
+    function crear() {
+      backdrop = document.createElement('div');
+      backdrop.className = 'mini-backdrop';
+      sheet = document.createElement('div');
+      sheet.className = 'mini-sheet';
+      sheet.setAttribute('role', 'dialog');
+      sheet.setAttribute('aria-label', 'Opciones de la nota');
+      sheet.innerHTML =
+        '<p class="mini-title"></p>' +
+        '<button class="mini-item" type="button" data-mini="star"></button>' +
+        '<button class="mini-item" type="button" data-mini="read"></button>' +
+        '<button class="mini-item" type="button" data-mini="open">Abrir nota</button>' +
+        '<button class="mini-item mini-cancel" type="button" data-mini="close">Cancelar</button>';
+      document.body.appendChild(backdrop);
+      document.body.appendChild(sheet);
+
+      backdrop.addEventListener('click', cerrar);
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrar(); });
+      sheet.addEventListener('click', function (e) {
+        var btn = closestOf(e, '[data-mini]');
+        if (!btn || !activo) return;
+        var action = btn.getAttribute('data-mini');
+        if (action === 'close') { cerrar(); return; }
+        if (action === 'open') { location.href = activo.link.getAttribute('href'); return; }
+        accion(activo, action);
+        cerrar();
+      });
+    }
+
+    function abrir(tarjeta) {
+      var link = tarjeta.querySelector('.story-link');
+      if (!link) return;
+      if (!sheet) crear();
+      activo = { card: tarjeta, link: link };
+      var starred = link.getAttribute('data-starred') === '1';
+      var read = tarjeta.classList.contains('is-read');
+      $('[data-mini="star"]', sheet).textContent = starred ? 'Quitar de guardados' : 'Guardar';
+      $('[data-mini="read"]', sheet).textContent = read ? 'Marcar como no leída' : 'Marcar como leída';
+      $('.mini-title', sheet).textContent = link.getAttribute('data-title') || '';
+      sheet.classList.add('is-open');
+      backdrop.classList.add('is-open');
+    }
+
+    // accion aplica el cambio en la tarjeta y en FreshRSS.
+    function accion(ctx, kind) {
+      var link = ctx.link, tarjeta = ctx.card;
+      var key = link.getAttribute('data-key');
+      if (!key) return;
+      if (kind === 'star') {
+        var proximo = link.getAttribute('data-starred') !== '1';
+        fetch('/api/star', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key: key, starred: proximo })
+        }).then(function (r) { if (!r.ok) throw new Error(r.status); aplicar(); })
+          .catch(function () { toast('No se pudo guardar'); });
+        function aplicar() {
+          link.setAttribute('data-starred', proximo ? '1' : '0');
+          var heart = $('.card-like', tarjeta);
+          if (heart) {
+            heart.setAttribute('data-starred', proximo ? '1' : '0');
+            heart.classList.toggle('is-on', proximo);
+          }
+          tarjeta.classList.toggle('is-starred', proximo);
+          toast(proximo ? 'Guardado' : 'Quitado');
+        }
+        return;
+      }
+      var marcar = !tarjeta.classList.contains('is-read');
+      fetch('/api/read', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: key, read: marcar })
+      }).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        tarjeta.classList.toggle('is-read', marcar);
+        toast(marcar ? 'Marcada como leída' : 'Marcada como no leída');
+      }).catch(function () { toast('No se pudo marcar'); });
+    }
+
+    function cancelar() {
+      if (timer) { clearTimeout(timer); timer = 0; }
+    }
+
+    stream.addEventListener('pointerdown', function (e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      var tarjeta = closestOf(e, '.story-card');
+      if (!tarjeta || closestOf(e, '.card-like')) return;
+      target = tarjeta;
+      startX = e.clientX;
+      startY = e.clientY;
+      cancelar();
+      timer = setTimeout(function () {
+        timer = 0;
+        // el toque que disparó el menú no tiene que navegar ni abrir la nota:
+        // se traga el primer click, y sólo ese.
+        tragarClick = true;
+        setTimeout(function () { tragarClick = false; }, 700);
+        abrir(target);
+      }, 480);
+    });
+    stream.addEventListener('pointermove', function (e) {
+      if (!timer) return;
+      if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) cancelar();
+    });
+    stream.addEventListener('pointerup', cancelar);
+    stream.addEventListener('pointercancel', cancelar);
+
+    // iOS y Android abren su propio menú con la pulsación larga: acá no.
+    stream.addEventListener('contextmenu', function (e) {
+      if (closestOf(e, '.story-card')) e.preventDefault();
+    });
+    document.addEventListener('click', function (e) {
+      if (!tragarClick) return;
+      if (closestOf(e, '.mini-sheet') || closestOf(e, '.mini-backdrop')) return;
+      tragarClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+  });
+
+  /* ---------- nombre del archivo elegido ---------- */
+  safe('file-name', function () {
+    var input = document.querySelector('.import-file');
+    if (!input) return;
+    var salida = $('#' + input.getAttribute('data-file-label'));
+    input.addEventListener('change', function () {
+      if (!salida) return;
+      var f = input.files && input.files[0];
+      salida.textContent = f ? f.name : 'Ningún archivo elegido';
+      salida.classList.toggle('is-set', !!f);
+    });
+  });
+
   /* ---------- fotos que no llegan ---------- */
   safe('img-fallback', function () {
     // Si la imagen del feed (o el og:image) no existe, la tarjeta se vuelve de

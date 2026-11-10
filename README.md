@@ -42,9 +42,9 @@ Las capturas se regeneran con `./.venv-e2e/bin/python scripts/capturas.py`.
 - Portada a pantalla completa, una nota por vez, con la foto de fondo y el
   titular de revista.
 - **Gestos**: deslizar a los costados pasa de nota (la tarjeta sigue el dedo),
-  deslizar hacia abajo la marca como leída, deslizar hacia arriba/abajo mueve
-  el scroll, tirar del tope actualiza. En el mosaico, el gesto horizontal abre
-  el menú.
+  deslizar hacia abajo la marca como leída y **mantener pulsado** abre las
+  opciones de esa nota (guardar, marcar leída, abrir) sin entrar. En el mosaico
+  el gesto horizontal abre el menú; desde el tope, el tirón actualiza.
 - **Mosaico Fibonacci** opt-in con el botón de grilla: una nota alta (61.8%) y
   dos apiladas (38.2%), la misma proporción en el teléfono y en la compu.
 - **Siguiente nota** al terminar un artículo: cada tarjeta conoce la que sigue,
@@ -60,8 +60,9 @@ Las capturas se regeneran con `./.venv-e2e/bin/python scripts/capturas.py`.
 
 - **Feeds**: agregar por URL, renombrar, **mover de categoría** y quitar, con
   iconos en lugar de texto.
-- **Exportar OPML** en `/opml`, agrupado por categoría: sirve de backup y para
-  mudarse a otro lector.
+- **OPML**: exportar en `/opml` (agrupado por categoría, sirve de backup) e
+  **importar** en `/feeds/import` con vista previa: marca qué feeds ya tenés,
+  deja elegir cuáles sumar y los deja en su categoría.
 - **Buscar fuentes** en `/descubrir`: catálogo curado por tema,
   autodescubrimiento del feed de cualquier sitio que pegues y feeds armados con
   un tema (Google News o Bing News).
@@ -158,6 +159,5 @@ las etiquetas, la voz, los siete temas y que la noticia no cambie con el tema.
 
 Etapas 0 a 14 completas. Ver `PLAN.md` y `docs/handoff-ui-portada.md`.
 
-Pendiente: importar OPML (con vista previa antes de dar de alta), búsqueda de
-texto completa (la API GReader de FreshRSS no acepta `search`) y modo sin
-conexión.
+Pendiente: búsqueda de texto completa (la API GReader de FreshRSS no acepta
+`search`) y modo sin conexión.

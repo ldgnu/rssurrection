@@ -1573,3 +1573,103 @@ body.is-stream .stream { height: 100%; }
 .feeds-tool:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .sheet-item.is-on { color: var(--accent); }
+
+/* ================= Importar OPML ================= */
+.import-upload { display: flex; flex-direction: column; gap: .9rem; margin: 1rem 0 1.5rem; }
+.import-drop {
+  display: flex; flex-direction: column; gap: .3rem;
+  padding: 1.6rem 1.1rem;
+  border: 1.5px dashed var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  cursor: pointer;
+}
+.import-drop:focus-within { border-color: var(--accent); }
+.import-file {
+  /* el control nativo queda oculto pero accesible: el label hace de botón */
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.import-drop-row { display: flex; align-items: center; gap: .7rem; margin-top: .9rem; flex-wrap: wrap; }
+.import-drop-btn {
+  display: inline-flex; align-items: center;
+  min-height: 40px; padding: 0 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--sans); font-size: .9rem;
+}
+.import-drop:hover .import-drop-btn, .import-drop:focus-within .import-drop-btn { border-color: var(--accent); color: var(--accent); }
+.import-file-name { font-size: .84rem; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; }
+.import-file-name.is-set { color: var(--ink); }
+.import-drop-title { font-family: var(--sans); font-size: 1rem; color: var(--ink); }
+.import-drop-sub { font-size: .84rem; color: var(--ink-soft); }
+
+.import-summary { font-size: .9rem; color: var(--ink-soft); margin: .4rem 0 1rem; }
+.import-summary strong { color: var(--ink); }
+
+.import-list { list-style: none; margin: 0 0 1.2rem; padding: 0; border-top: 1px solid var(--line); }
+.import-row { border-bottom: 1px solid var(--line); }
+.import-main { display: flex; gap: .7rem; align-items: flex-start; padding: .7rem .2rem; cursor: pointer; }
+.import-main input[type="checkbox"] { margin-top: .25rem; width: 18px; height: 18px; accent-color: var(--accent); }
+.import-body { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.import-title { font-size: .95rem; color: var(--ink); }
+.import-url { font-size: .76rem; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.import-cat {
+  align-self: flex-start;
+  font-size: .72rem; color: var(--accent);
+  border: 1px solid var(--line); border-radius: 999px; padding: .05rem .5rem;
+}
+.import-row.is-exists .import-title, .import-row.is-exists .import-url { opacity: .5; }
+.import-state { font-size: .74rem; color: var(--ink-soft); }
+.import-actions { display: flex; align-items: center; gap: 1rem; }
+.import-cancel { font-size: .88rem; color: var(--ink-soft); }
+
+/* ================= Pulsación larga en la portada ================= */
+.story-link { -webkit-touch-callout: none; }
+.mini-backdrop {
+  position: fixed; inset: 0; z-index: 47;
+  background: rgba(10, 8, 6, .35);
+  opacity: 0; pointer-events: none;
+  transition: opacity .18s ease-out;
+}
+.mini-backdrop.is-open { opacity: 1; pointer-events: auto; }
+.mini-sheet {
+  position: fixed; z-index: 48;
+  left: .6rem; right: .6rem;
+  bottom: calc(.6rem + env(safe-area-inset-bottom));
+  padding: .5rem;
+  border-radius: 16px;
+  background: var(--chrome);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .28);
+  transform: translateY(120%);
+  transition: transform .22s cubic-bezier(.2, .8, .3, 1);
+}
+.mini-sheet.is-open { transform: translateY(0); }
+.mini-title {
+  margin: .1rem .7rem .45rem;
+  font-family: var(--sans);
+  font-size: .78rem;
+  color: var(--ink-soft);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mini-item {
+  display: block; width: 100%;
+  min-height: 44px;
+  padding: .65rem .7rem;
+  border: 0; border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit; font-size: .95rem;
+  text-align: left;
+  cursor: pointer;
+}
+.mini-item:hover, .mini-item:focus-visible { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.mini-cancel { color: var(--ink-soft); border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; margin-top: .2rem; }
+@media (prefers-reduced-motion: reduce) {
+  .mini-sheet { transition: none; }
+}

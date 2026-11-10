@@ -13,6 +13,10 @@
     </form>
 
     <p class="feeds-tools">
+      <a class="feeds-tool" href="/feeds/import">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M4 19h16"/></svg>
+        Importar OPML
+      </a>
       <a class="feeds-tool" href="/opml">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M8 11l4 4 4-4"/><path d="M4 19h16"/></svg>
         Exportar OPML
@@ -26,6 +30,7 @@
     </nav>
   </header>
 
+  {{if .Notice}}<section class="notice"><p>{{.Notice}}</p></section>{{end}}
   {{if .DiagErr}}<section class="notice notice-bad"><p>{{.DiagErr}}</p></section>{{end}}
 
   <ul class="feed-list">

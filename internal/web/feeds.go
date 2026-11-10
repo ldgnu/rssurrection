@@ -5,6 +5,7 @@ import (
 	"html"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -37,6 +38,19 @@ func (s *Server) handleFeeds(w http.ResponseWriter, r *http.Request) {
 
 	subs, err := s.src.Subscriptions(r.Context())
 	data := feedsData{pageData: s.baseData("Feeds", "feeds"), Sort: sortMode}
+	switch r.URL.Query().Get("ok") {
+	case "import":
+		n, _ := strconv.Atoi(r.URL.Query().Get("n"))
+		fail, _ := strconv.Atoi(r.URL.Query().Get("fail"))
+		if n == 1 {
+			data.Notice = "1 feed agregado"
+		} else {
+			data.Notice = fmt.Sprintf("%d feeds agregados", n)
+		}
+		if fail > 0 {
+			data.Notice += fmt.Sprintf("; %d no se pudieron leer", fail)
+		}
+	}
 	data.Categories = s.categories(r.Context())
 	data.HasRegional = s.regional != nil && s.regional.Configured()
 	data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(r.Context())
