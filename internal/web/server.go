@@ -58,6 +58,7 @@ type DataSource interface {
 type Server struct {
 	importMu     sync.Mutex
 	imports      map[string]*importJob
+	aiLastErr    string
 	unreadMu     sync.Mutex
 	unreadAt     time.Time
 	unreadCounts map[string]int
@@ -178,6 +179,7 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	mux.HandleFunc("POST /feeds/add", s.handleAddFeed)
 	mux.HandleFunc("POST /feeds/remove", s.handleRemoveFeed)
 	mux.HandleFunc("POST /api/summary", s.handleSummary)
+	mux.HandleFunc("POST /api/ask", s.handleAsk)
 	mux.HandleFunc("POST /api/translate", s.handleTranslate)
 	mux.HandleFunc("POST /api/star", s.handleStar)
 	mux.HandleFunc("POST /api/read", s.handleRead)
@@ -275,6 +277,7 @@ type pageData struct {
 	FontSize        string
 	Notice          string
 	AIModel         string
+	AIError         string
 	Regional        []string
 	HasRegional     bool
 	CategoryCounts  map[string]int

@@ -26,6 +26,19 @@
       <p class="ai-label">De qué trata</p>
       <p class="ai-text" id="ai-text">Leyendo la nota…</p>
     </section>
+
+    <section class="ai-ask" id="ai-ask" data-key="{{.Key}}">
+      <p class="ai-label">Preguntale a la nota</p>
+      <form class="ai-ask-form" id="ai-ask-form">
+        <input class="ai-ask-input" name="question" type="text" autocomplete="off"
+               placeholder="¿Quién lo dice? ¿Cuánto cuesta? ¿Cuándo sale?"
+               aria-label="Pregunta sobre esta nota" maxlength="300">
+        <button class="ai-ask-btn" type="submit" aria-label="Preguntar">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>
+        </button>
+      </form>
+      <div class="ai-ask-answer" id="ai-ask-answer" hidden></div>
+    </section>
     {{end}}
 
     {{if $.Content}}<div class="prose">{{$.Content}}</div>{{end}}
@@ -89,6 +102,12 @@
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       </button>
     </form>
+  </div>
+  <div class="sheet-speed" data-speed-group role="group" aria-label="Velocidad de lectura en voz alta">
+    <p class="sheet-speed-label">Velocidad de la voz</p>
+    <button class="sheet-speed-chip" type="button" data-speed="0.9">Lenta</button>
+    <button class="sheet-speed-chip" type="button" data-speed="1">Normal</button>
+    <button class="sheet-speed-chip" type="button" data-speed="1.2">Rápida</button>
   </div>
   <div class="sheet-fonts" role="group" aria-label="Tamaño de letra">
     <span>Tamaño</span>

@@ -72,8 +72,18 @@ def run_mobile(browser):
       window.__spoken = [];
       window.SpeechSynthesisUtterance = function (text) { this.text = text; };
       Object.defineProperty(window, "speechSynthesis", { value: {
-        speak: function (u) { window.__spoken.push(u.text); },
-        cancel: function () { window.__spokenCanceled = true; }
+        speak: function (u) {
+          window.__spoken.push({ text: u.text, lang: u.lang, rate: u.rate, voz: u.voice && u.voice.name });
+          if (u.onstart) u.onstart();
+        },
+        cancel: function () { window.__spokenCanceled = true; },
+        pause: function () { window.__spokenPaused = true; },
+        resume: function () { window.__spokenPaused = false; },
+        getVoices: function () { return [
+          { name: "Monica", lang: "es-ES", localService: true },
+          { name: "Tomas", lang: "es-AR", localService: true },
+          { name: "Samantha", lang: "en-US", localService: true }
+        ]; }
       }});
     """)
     page = ctx.new_page()
@@ -193,6 +203,9 @@ def run_mobile(browser):
     visit(page, f"/a/{key}")
     check("la nota abre", page.locator(".reader-title").count() == 1)
     check("la nota tiene barra para volver", page.locator(".desk-mobile-bar").is_visible())
+    alto_barra = page.locator(".desk-mobile-bar").bounding_box()["height"]
+    check("la barra de arriba respira", alto_barra >= 56, f"{round(alto_barra)} px")
+    check("el lector ofrece preguntarle a la IA", page.locator("#ai-ask-form").count() == 1)
     check("la nota tiene dock", page.locator(".desk-dock").is_visible())
     check("la nota no trae números de línea", not any(l.strip()[:3].rstrip("|").isdigit() and l.strip()[1:2] == "|" for l in text(page).splitlines()))
     check("progreso de lectura presente", page.locator("#read-progress").count() == 1)
@@ -252,7 +265,17 @@ def run_mobile(browser):
     page.wait_for_timeout(400)
     partes = page.evaluate("window.__spoken.length")
     check("escuchar la nota la lee en frases", partes and partes > 0, f"{partes} partes")
-    check("el botón pasa a detener", "Detener" in page.locator("[data-label='listen']").inner_text())
+    check("elige una voz rioplatense", page.evaluate("window.__spoken[0].lang") == "es-AR",
+          str(page.evaluate("window.__spoken[0]")))
+    check("el botón pasa a pausar", "Pausar" in page.locator("[data-label='listen']").inner_text())
+    check("resalta el párrafo que lee", page.locator(".prose .is-speaking").count() == 1)
+    page.evaluate("""() => document.querySelector("[data-action='listen']").click()""")
+    page.wait_for_timeout(250)
+    check("se puede pausar", page.evaluate("!!window.__spokenPaused") and "Seguir" in page.locator("[data-label='listen']").inner_text())
+    page.locator("[data-speed='1.2']").click()
+    page.wait_for_timeout(400)
+    check("la velocidad elegida se aplica", page.evaluate("window.__spoken[window.__spoken.length-1].rate") == 1.2,
+          str(page.evaluate("window.__spoken[window.__spoken.length-1]")))
     page.evaluate("""() => document.querySelector("[data-action='listen']").click()""")
     page.wait_for_timeout(200)
     page.keyboard.press("Escape")

@@ -347,6 +347,9 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	data.AIEnabled = s.ai != nil
 	if s.ai != nil {
 		data.AIModel = s.ai.Model()
+		s.sumMu.Lock()
+		data.AIError = s.aiLastErr
+		s.sumMu.Unlock()
 	}
 	if s.regional != nil {
 		data.Regional = s.regional.Sources()

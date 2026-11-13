@@ -3,9 +3,12 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strings"
 	"time"
 
+	"github.com/ldgnu/rssurrection/internal/ai"
 	"github.com/ldgnu/rssurrection/internal/freshrss"
 	"github.com/ldgnu/rssurrection/internal/htmlsafe"
 )
@@ -131,9 +134,89 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 	text, err := s.ai.Summarize(r.Context(), art.Title, plain)
 	if err != nil {
 		s.log.Warn("summary failed", "error", err)
-		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "cannot summarize"})
+		s.setAIError(err)
+		msg := "No se pudo resumir la nota."
+		var st *ai.StatusError
+		if errors.As(err, &st) {
+			msg = st.Reason()
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "cannot summarize", "message": msg})
 		return
 	}
+	s.setAIError(nil)
 	s.storeSummary(key, text)
 	writeJSON(w, http.StatusOK, map[string]any{"summary": text, "model": s.ai.Model()})
+}
+
+// setAIError recuerda el último problema del proveedor para mostrarlo en Ajustes.
+func (s *Server) setAIError(err error) {
+	s.sumMu.Lock()
+	defer s.sumMu.Unlock()
+	if err == nil {
+		s.aiLastErr = ""
+		return
+	}
+	var st *ai.StatusError
+	if errors.As(err, &st) {
+		s.aiLastErr = st.Reason()
+		return
+	}
+	s.aiLastErr = "No se pudo hablar con el proveedor de IA."
+}
+
+// handleAsk responde una pregunta sobre la nota abierta.
+func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request) {
+	if s.ai == nil {
+		writeJSON(w, http.StatusNotImplemented, map[string]any{"error": "ai not configured", "message": "La IA no está configurada."})
+		return
+	}
+	if !s.cfg.FreshRSS.Configured() {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "freshrss not configured"})
+		return
+	}
+	if !sameOrigin(r) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "cross-origin request refused"})
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxStarBody)
+	var req struct {
+		Key      string `json:"key"`
+		Question string `json:"question"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid body"})
+		return
+	}
+	key, err := freshrss.ParseItemKey(req.Key)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid item id"})
+		return
+	}
+	if len([]rune(strings.TrimSpace(req.Question))) < 3 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "question too short", "message": "Escribí una pregunta un poco más larga."})
+		return
+	}
+
+	items, err := s.src.Items(r.Context(), []string{key})
+	if err != nil || len(items) == 0 {
+		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "cannot load article"})
+		return
+	}
+	art := items[0]
+	plain := htmlsafe.Text(art.ContentHTML)
+
+	answer, err := s.ai.Ask(r.Context(), art.Title, plain, req.Question)
+	if err != nil {
+		s.log.Warn("ask failed", "error", err)
+		s.setAIError(err)
+		msg := "No se pudo responder."
+		var st *ai.StatusError
+		if errors.As(err, &st) {
+			msg = st.Reason()
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "cannot answer", "message": msg})
+		return
+	}
+	s.setAIError(nil)
+	writeJSON(w, http.StatusOK, map[string]any{"answer": answer, "model": s.ai.Model()})
 }

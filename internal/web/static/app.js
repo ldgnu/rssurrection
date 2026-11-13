@@ -345,9 +345,67 @@
     fetch('/api/summary', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ key: box.getAttribute('data-key') })
-    }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (d) { if (text && d.summary) text.textContent = d.summary; })
-      .catch(function () { box.remove(); });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        return { ok: r.ok, data: d };
+      });
+    }).then(function (res) {
+      if (res.ok && res.data.summary) {
+        if (text) text.textContent = res.data.summary;
+        return;
+      }
+      // Sin saldo o sin clave el bloque queda, pero explicando qué pasa: antes
+      // desaparecía sin decir nada.
+      if (text) {
+        text.textContent = res.data.message || 'No se pudo resumir la nota.';
+        text.classList.add('is-error');
+      }
+    }).catch(function () {
+      if (text) {
+        text.textContent = 'No se pudo conectar con la IA.';
+        text.classList.add('is-error');
+      }
+    });
+  });
+
+  /* ---------- preguntarle a la nota ---------- */
+  safe('ask', function () {
+    var form = $('#ai-ask-form');
+    if (!form) return;
+    var section = $('#ai-ask');
+    var input = $('.ai-ask-input', form);
+    var out = $('#ai-ask-answer');
+    var boton = $('.ai-ask-btn', form);
+    if (!input || !out) return;
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var q = (input.value || '').trim();
+      if (q.length < 3) { toast('Escribí una pregunta'); return; }
+      out.hidden = false;
+      out.classList.remove('is-error');
+      out.textContent = 'Pensando…';
+      if (boton) boton.disabled = true;
+
+      fetch('/api/ask', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: section.getAttribute('data-key'), question: q })
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; });
+      }).then(function (res) {
+        if (res.ok && res.data.answer) {
+          out.textContent = res.data.answer;
+        } else {
+          out.textContent = res.data.message || 'No se pudo responder.';
+          out.classList.add('is-error');
+        }
+      }).catch(function () {
+        out.textContent = 'No se pudo conectar con la IA.';
+        out.classList.add('is-error');
+      }).then(function () {
+        if (boton) boton.disabled = false;
+      });
+    });
   });
 
   /* ---------- orden de categorías ---------- */
@@ -992,60 +1050,174 @@
     if (!btn) return;
     if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) {
       btn.remove();
+      var grupo = document.querySelector('[data-speed-group]');
+      if (grupo) grupo.remove();
       return;
     }
     var synth = window.speechSynthesis;
     var label = btn.querySelector('[data-label="listen"]');
-    var hablando = false;
+    var rate = 1;
+    var hablando = false, pausado = false, piezas = [], actual = -1;
 
-    function parar() {
-      hablando = false;
-      try { synth.cancel(); } catch (e) {}
-      if (label) label.textContent = 'Escuchar';
-      btn.classList.remove('is-on');
+    try {
+      var guardada = parseFloat(localStorage.getItem('rssr-voice-rate'));
+      if (guardada > 0.5 && guardada < 2) rate = guardada;
+    } catch (e) {}
+
+    // La mejor voz disponible: primero rioplatense, después latinoamericana y
+    // por último España. Entre iguales, la local y las "premium".
+    function elegirVoz() {
+      var voces = synth.getVoices() || [];
+      if (!voces.length) return null;
+      var prioridad = ['es-AR', 'es-419', 'es-US', 'es-MX', 'es-CL', 'es-UY', 'es-ES'];
+      function puntaje(v) {
+        var lang = (v.lang || '').replace('_', '-');
+        var idx = prioridad.indexOf(lang);
+        if (idx < 0) { idx = prioridad.indexOf(lang.slice(0, 2)); }
+        if (idx < 0) return -1;
+        var s = (prioridad.length - idx) * 10;
+        if (v.localService) s += 4;
+        if (/premium|enhanced|plus|siri|natural/i.test(v.name || '')) s += 6;
+        return s;
+      }
+      var mejor = null, mejorP = -1;
+      voces.forEach(function (v) {
+        var p = puntaje(v);
+        if (p > mejorP) { mejor = v; mejorP = p; }
+      });
+      return mejorP > 0 ? mejor : null;
     }
 
-    // iOS corta las locuciones largas: se parte en frases y se encola.
-    function trozos(texto) {
-      var plano = texto.replace(/\s+/g, ' ').trim();
-      var frases = plano.split('. ');
-      var out = [], buf = '';
-      frases.forEach(function (f, i) {
-        var frase = f + (i < frases.length - 1 ? '. ' : '');
-        if (buf && (buf + frase).length > 180) {
-          out.push(buf.trim());
-          buf = frase;
+    // El cuerpo se lee por párrafos: así se puede resaltar el que suena.
+    function armarPiezas() {
+      var out = [];
+      var cuerpo = document.querySelector('.prose');
+      var titulo = document.querySelector('.reader-title');
+      if (titulo && titulo.textContent.trim()) {
+        out.push({ el: titulo, texto: titulo.textContent.trim() + '.' });
+      }
+      if (cuerpo) {
+        var bloques = cuerpo.querySelectorAll('p, h2, h3, li, blockquote');
+        if (!bloques.length) {
+          out.push({ el: cuerpo, texto: cuerpo.innerText });
         } else {
-          buf += frase;
+          Array.prototype.forEach.call(bloques, function (b) {
+            var t = (b.innerText || '').trim();
+            if (t.length > 20) out.push({ el: b, texto: t });
+          });
         }
+      }
+      return out.filter(function (p) { return p.texto; });
+    }
+
+    function frases(texto) {
+      var plano = texto.replace(/\s+/g, ' ').trim();
+      var partes = plano.split('. ');
+      var out = [], buf = '';
+      partes.forEach(function (f, i) {
+        var frase = f + (i < partes.length - 1 ? '. ' : '');
+        if (buf && (buf + frase).length > 190) { out.push(buf.trim()); buf = frase; }
+        else { buf += frase; }
       });
       if (buf.trim()) out.push(buf.trim());
       return out;
     }
 
+    function marcar(indice) {
+      Array.prototype.forEach.call(document.querySelectorAll('.prose .is-speaking'), function (el) {
+        el.classList.remove('is-speaking');
+      });
+      var pieza = piezas[indice];
+      if (!pieza || !pieza.el) return;
+      if (!pieza.el.closest('.prose')) return;
+      pieza.el.classList.add('is-speaking');
+    }
+
+    function decir(desde) {
+      var voz = elegirVoz();
+      for (var i = desde; i < piezas.length; i++) {
+        var trozos = frases(piezas[i].texto);
+        for (var j = 0; j < trozos.length; j++) {
+          (function (indice, texto, ultima) {
+            var u = new SpeechSynthesisUtterance(texto);
+            u.lang = voz ? voz.lang : 'es-AR';
+            if (voz) u.voice = voz;
+            u.rate = rate;
+            u.pitch = 1;
+            u.onstart = function () { actual = indice; marcar(indice); };
+            if (ultima) u.onend = function () { if (!synth.pending && !synth.speaking) parar(); };
+            u.onerror = function (e) { if (e.error !== 'interrupted' && e.error !== 'canceled') parar(); };
+            synth.speak(u);
+          })(i, trozos[j], i === piezas.length - 1 && j === trozos.length - 1);
+        }
+      }
+    }
+
+    function refrescarBoton() {
+      if (!label) return;
+      if (!hablando) label.textContent = 'Escuchar';
+      else if (pausado) label.textContent = 'Seguir';
+      else label.textContent = 'Pausar';
+      btn.classList.toggle('is-on', hablando);
+    }
+
+    function parar() {
+      hablando = false; pausado = false; actual = -1;
+      try { synth.cancel(); } catch (e) {}
+      marcar(-1);
+      Array.prototype.forEach.call(document.querySelectorAll('.prose .is-speaking'), function (el) {
+        el.classList.remove('is-speaking');
+      });
+      refrescarBoton();
+    }
+
     btn.addEventListener('click', function () {
-      if (hablando) { parar(); return; }
-      var title = document.querySelector('.reader-title');
-      var prose = document.querySelector('.prose');
-      var texto = (title ? title.textContent.trim() + '. ' : '') + (prose ? prose.innerText : '');
-      if (!texto.trim()) { toast('No hay texto para leer'); return; }
+      if (hablando && !pausado) {
+        pausado = true;
+        try { synth.pause(); } catch (e) {}
+        refrescarBoton();
+        return;
+      }
+      if (hablando && pausado) {
+        pausado = false;
+        try { synth.resume(); } catch (e) {}
+        refrescarBoton();
+        return;
+      }
+      piezas = armarPiezas();
+      if (!piezas.length) { toast('No hay texto para leer'); return; }
+      hablando = true; pausado = false;
+      refrescarBoton();
+      decir(0);
+    });
 
-      var partes = trozos(texto);
-      hablando = true;
-      btn.classList.add('is-on');
-      if (label) label.textContent = 'Detener';
-
-      partes.forEach(function (parte, i) {
-        var u = new SpeechSynthesisUtterance(parte);
-        u.lang = 'es-AR';
-        u.rate = 1;
-        if (i === partes.length - 1) { u.onend = parar; }
-        u.onerror = parar;
-        synth.speak(u);
+    // velocidad: 0,9 / 1 / 1,2
+    Array.prototype.forEach.call(document.querySelectorAll('[data-speed]'), function (chip) {
+      var v = parseFloat(chip.getAttribute('data-speed'));
+      chip.setAttribute('aria-pressed', Math.abs(v - rate) < 0.01 ? 'true' : 'false');
+      chip.addEventListener('click', function () {
+        rate = v;
+        try { localStorage.setItem('rssr-voice-rate', String(v)); } catch (e) {}
+        Array.prototype.forEach.call(document.querySelectorAll('[data-speed]'), function (c) {
+          c.setAttribute('aria-pressed', c === chip ? 'true' : 'false');
+        });
+        // Cambiar la velocidad obliga a retomar: no se puede ajustar un
+        // utterance que ya está sonando.
+        if (hablando) {
+          var desde = Math.max(actual, 0);
+          try { synth.cancel(); } catch (e) {}
+          pausado = false;
+          refrescarBoton();
+          decir(desde);
+        }
       });
     });
 
-    // Al salir de la página no queremos que siga hablando.
+    // Las voces llegan asincrónicamente en iOS y en Chrome.
+    if (synth.addEventListener) {
+      synth.addEventListener('voiceschanged', function () {});
+    }
+
     window.addEventListener('pagehide', parar);
   });
 

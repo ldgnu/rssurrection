@@ -116,7 +116,7 @@ func (c *Client) Summarize(ctx context.Context, title, body string) (string, err
 		return "", fmt.Errorf("ai: cannot read response: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("ai: upstream status %d", resp.StatusCode)
+		return "", &StatusError{Code: resp.StatusCode, Body: snippet(body2)}
 	}
 	var out struct {
 		Choices []struct {

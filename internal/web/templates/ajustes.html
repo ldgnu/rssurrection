@@ -60,6 +60,7 @@
     <p class="set-line"><strong>Resumen IA</strong>
       {{if .AIEnabled}}<span>{{.AIModel}}</span>{{else}}<span class="muted">sin configurar</span>{{end}}
     </p>
+    {{if .AIError}}<p class="set-line set-line-warn"><strong>Estado IA</strong><span>{{.AIError}}</span></p>{{end}}
     <p class="set-line"><strong>Regional</strong>
       {{if .Regional}}<span>{{range $i, $s := .Regional}}{{if $i}} · {{end}}{{$s}}{{end}}</span>{{else}}<span class="muted">desactivado</span>{{end}}
     </p>

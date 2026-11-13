@@ -51,8 +51,13 @@ Las capturas se regeneran con `./.venv-e2e/bin/python scripts/capturas.py`.
   así se lee de corrido sin volver a la portada.
 - Lector con tipografía de diario, contenido saneado, progreso de lectura,
   tiempo estimado y link al original.
-- **Escuchar la nota**: lectura en voz alta con la voz del sistema, partida en
-  frases para que iOS no la corte.
+- **Escuchar la nota**: lectura en voz alta con la mejor voz en español que
+  tenga el equipo (prioriza rioplatense y las vocales "premium"), resalta el
+  párrafo que suena, se puede pausar y elegir velocidad (lenta / normal /
+  rápida).
+- **Preguntale a la nota**: un campo en el lector para preguntar sobre lo que
+  estás leyendo; la IA responde sólo con lo que dice el texto y avisa si no
+  está. Usa el mismo proveedor que el resumen.
 - Guardados, secciones por categoría, etiquetas por nota, y "marcar todo
   leído" por sección.
 
@@ -66,7 +71,9 @@ Las capturas se regeneran con `./.venv-e2e/bin/python scripts/capturas.py`.
 - **Buscar fuentes** en `/descubrir`: catálogo curado por tema,
   autodescubrimiento del feed de cualquier sitio que pegues y feeds armados con
   un tema (Google News o Bing News).
-- Resumen "de qué trata" con IA, sin spoilers (opcional).
+- Resumen "de qué trata" con IA, sin spoilers (opcional). Si el proveedor falla
+  (por ejemplo, sin saldo), el bloque queda y explica el motivo en vez de
+  desaparecer; Ajustes muestra el estado.
 
 **Interfaz**
 

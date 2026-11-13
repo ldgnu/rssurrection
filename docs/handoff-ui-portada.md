@@ -53,6 +53,21 @@ Front (CSS/JS/plantillas) y dos campos nuevos en el modelo de la vista:
   baja, verificando que la cuenta quedara como estaba. Etiquetas probadas
   sobre una nota real (agregar, ver, quitar).
 
+## Etapa 15: lector, voz y preguntas
+
+- **Barra del lector**: el armazón de escritorio no tenía `viewport-fit=cover`,
+  así que `env(safe-area-inset-top)` valía 0 y la barra quedaba pegada al borde
+  en iOS. Ahora entra el inset y la barra tiene alto mínimo.
+- **Regionales**: la lista pasa a Argentina y Córdoba (Clarín, La Nación,
+  Perfil, Ámbito, Clarín Córdoba, Perfil Córdoba, Cba24N). Se configura con
+  `RSSURRECTION_REGIONAL_FEEDS`.
+- **Voz**: elige la mejor voz en español (es-AR > es-419 > es-US > es-MX >
+  es-ES, prefiriendo locales y "premium"), lee por párrafos, resalta el que
+  suena, permite pausar/seguir y tres velocidades.
+- **IA**: `POST /api/ask` responde preguntas sobre la nota abierta
+  (`ai.Ask`). El resumen y las preguntas devuelven el motivo real del fallo
+  (`ai.StatusError`: sin saldo, clave inválida, límite) y Ajustes lo muestra.
+
 ## Lo que tomamos de Flipboard y de FreshRSS (Etapa 14)
 
 Revisado el código de FreshRSS 1.30 (`app/Controllers`, `p/api/greader.php`) y
