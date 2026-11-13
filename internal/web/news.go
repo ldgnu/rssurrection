@@ -214,15 +214,32 @@ func (s *Server) categories(ctx context.Context) []categoryView {
 		s.log.Warn("cannot load categories", "error", err)
 		return nil
 	}
+	// El orden de las secciones es el de FreshRSS: suscripciones viene agrupada
+	// por categoría en el orden que el usuario armó en la PC.
 	var out []categoryView
+	vistas := map[string]bool{}
+	if subs, serr := s.src.Subscriptions(ctx); serr == nil {
+		for _, sub := range subs {
+			for _, c := range sub.Categories {
+				label := strings.TrimSpace(c.Label)
+				if label == "" || label == "Uncategorized" || vistas[label] {
+					continue
+				}
+				vistas[label] = true
+				out = append(out, categoryView{Label: label, Slug: categorySlug(label)})
+			}
+		}
+	}
+	// Las categorías sin feeds igual tienen que aparecer (recién creadas).
 	for _, t := range tags {
 		if t.Type != "folder" {
 			continue
 		}
 		label, ok := freshrss.LabelFromTagID(t.ID)
-		if !ok || label == "" || label == "Uncategorized" {
+		if !ok || label == "" || label == "Uncategorized" || vistas[label] {
 			continue
 		}
+		vistas[label] = true
 		out = append(out, categoryView{Label: label, Slug: categorySlug(label)})
 	}
 	s.catsMu.Lock()

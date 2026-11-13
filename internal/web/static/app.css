@@ -1716,7 +1716,12 @@ body.is-stream .stream { height: 100%; }
 }
 .ai-ask-answer.is-error, .ai-text.is-error { color: var(--ink-soft); font-style: italic; }
 
-/* Párrafo que se está leyendo en voz alta */
+/* Lo que se está leyendo en voz alta (titular o párrafo) */
+.reader-title.is-speaking {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: 0 0 0 .4rem color-mix(in srgb, var(--accent) 10%, transparent);
+  border-radius: 6px;
+}
 .prose .is-speaking {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   box-shadow: 0 0 0 .35rem color-mix(in srgb, var(--accent) 12%, transparent);
@@ -1748,3 +1753,14 @@ body.is-stream .stream { height: 100%; }
 
 .set-line-warn strong { color: var(--ink); }
 .set-line-warn span { color: var(--accent); }
+
+/* ================= Feeds agrupados como en FreshRSS ================= */
+.feed-group-title {
+  margin: 1.4rem 0 .3rem;
+  font-family: var(--sans);
+  font-size: .78rem;
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: var(--accent);
+}
+.feed-group-title + .feed-list { border-top: 0; }

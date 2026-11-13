@@ -13,17 +13,27 @@ import (
 )
 
 type feedRow struct {
-	ID       string
-	Title    string
-	URL      string
-	Category string
-	Unread   int
+	ID         string
+	Title      string
+	URL        string
+	Category   string
+	Unread     int
+	Sort       string
+	Grouped    bool
+	Categories []categoryView
 }
 
 type feedsData struct {
 	pageData
-	Feeds []feedRow
-	Sort  string
+	Feeds      []feedRow
+	Sort       string
+	Groups     []feedGroup // sólo en el orden de FreshRSS
+	Categorias []string
+}
+
+type feedGroup struct {
+	Category string
+	Feeds    []feedRow
 }
 
 func (s *Server) handleFeeds(w http.ResponseWriter, r *http.Request) {
@@ -32,8 +42,8 @@ func (s *Server) handleFeeds(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sortMode := r.URL.Query().Get("sort")
-	if sortMode != "unread" && sortMode != "category" {
-		sortMode = "name"
+	if sortMode != "unread" && sortMode != "category" && sortMode != "name" {
+		sortMode = "frss" // el orden que el usuario armó en FreshRSS
 	}
 
 	subs, err := s.src.Subscriptions(r.Context())
@@ -77,10 +87,32 @@ func (s *Server) handleFeeds(w http.ResponseWriter, r *http.Request) {
 		if len(sub.Categories) > 0 {
 			row.Category = sub.Categories[0].Label
 		}
+		row.Sort = sortMode
+		row.Categories = data.Categories
+		row.Grouped = sortMode == "frss"
 		data.Feeds = append(data.Feeds, row)
 	}
 
 	switch sortMode {
+	case "frss":
+		// Tal cual viene de FreshRSS, agrupado por categoría y sin reordenar.
+		actual := ""
+		primera := true
+		var grupo feedGroup
+		for _, row := range data.Feeds {
+			if primera || row.Category != actual {
+				if len(grupo.Feeds) > 0 {
+					data.Groups = append(data.Groups, grupo)
+				}
+				grupo = feedGroup{Category: row.Category}
+				actual = row.Category
+				primera = false
+			}
+			grupo.Feeds = append(grupo.Feeds, row)
+		}
+		if len(grupo.Feeds) > 0 {
+			data.Groups = append(data.Groups, grupo)
+		}
 	case "unread":
 		sort.SliceStable(data.Feeds, func(i, j int) bool {
 			if data.Feeds[i].Unread != data.Feeds[j].Unread {

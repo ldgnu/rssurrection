@@ -268,7 +268,7 @@ def run_mobile(browser):
     check("elige una voz rioplatense", page.evaluate("window.__spoken[0].lang") == "es-AR",
           str(page.evaluate("window.__spoken[0]")))
     check("el botón pasa a pausar", "Pausar" in page.locator("[data-label='listen']").inner_text())
-    check("resalta el párrafo que lee", page.locator(".prose .is-speaking").count() == 1)
+    check("resalta lo que lee", page.locator(".is-speaking").count() == 1)
     page.evaluate("""() => document.querySelector("[data-action='listen']").click()""")
     page.wait_for_timeout(250)
     check("se puede pausar", page.evaluate("!!window.__spokenPaused") and "Seguir" in page.locator("[data-label='listen']").inner_text())

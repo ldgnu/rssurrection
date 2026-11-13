@@ -1124,12 +1124,11 @@
     }
 
     function marcar(indice) {
-      Array.prototype.forEach.call(document.querySelectorAll('.prose .is-speaking'), function (el) {
+      Array.prototype.forEach.call(document.querySelectorAll('.is-speaking'), function (el) {
         el.classList.remove('is-speaking');
       });
       var pieza = piezas[indice];
       if (!pieza || !pieza.el) return;
-      if (!pieza.el.closest('.prose')) return;
       pieza.el.classList.add('is-speaking');
     }
 
@@ -1165,7 +1164,7 @@
       hablando = false; pausado = false; actual = -1;
       try { synth.cancel(); } catch (e) {}
       marcar(-1);
-      Array.prototype.forEach.call(document.querySelectorAll('.prose .is-speaking'), function (el) {
+      Array.prototype.forEach.call(document.querySelectorAll('.is-speaking'), function (el) {
         el.classList.remove('is-speaking');
       });
       refrescarBoton();
