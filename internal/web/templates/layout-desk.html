@@ -12,7 +12,7 @@
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <script src="/static/app.js?v={{.AssetVer}}" defer></script>
 </head>
-<body class="is-desk" data-font="1">
+<body class="is-desk" data-font="1"{{if .Calm}} data-modo="calmado"{{else}} data-modo="completo"{{end}}>
 <a class="skip" href="#main">Saltar al contenido</a>
 <div class="desk-shell">
   <aside class="desk-rail">
@@ -21,7 +21,7 @@
     <nav aria-label="Principal">
       <a class="desk-nav-item{{if and (eq .Nav "home") (not .Saved)}} is-on{{end}}" href="/escritorio">
         <span class="desk-label">Portada</span>
-        {{if .UnreadTotal}}<span class="desk-badge">{{.UnreadTotal}}</span>{{end}}
+        {{if and .UnreadTotal (not .Calm)}}<span class="desk-badge">{{.UnreadTotal}}</span>{{end}}
       </a>
       <a class="desk-nav-item{{if .Saved}} is-on{{end}}" href="/escritorio/guardados">Guardados</a>
       {{if .HasRegional}}<a class="desk-nav-item{{if eq .Category "Regional"}} is-on{{end}}" href="/regional">Regional</a>{{end}}
@@ -33,7 +33,7 @@
       {{range .Categories}}
       <a class="desk-nav-item{{if eq .Label $.Category}} is-on{{end}}" href="/escritorio?cat={{.Slug}}">
         <span class="desk-label">{{.Label}}</span>
-        {{with index $.CategoryCounts .Label}}{{if .}}<span class="desk-badge">{{.}}</span>{{end}}{{end}}
+        {{if not $.Calm}}{{with index $.CategoryCounts .Label}}{{if .}}<span class="desk-badge">{{.}}</span>{{end}}{{end}}{{end}}
       </a>
       {{end}}
     </nav>

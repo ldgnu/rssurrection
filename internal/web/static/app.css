@@ -1764,3 +1764,48 @@ body.is-stream .stream { height: 100%; }
   color: var(--accent);
 }
 .feed-group-title + .feed-list { border-top: 0; }
+
+/* ================= Modo calmado / completo =================
+   Calmado es el de fábrica: saca los números que meten presión, el progreso
+   que pide terminar y la carga que nunca termina. Lo que cambia es la
+   interfaz, no las noticias: no se toca ni una foto ni un titular. */
+
+body[data-modo="calmado"] .read-progress { display: none; }
+
+/* Sin animación de entrada de tarjeta ni de hoja: aparecen, sin coreografía. */
+body[data-modo="calmado"] .story-card,
+body[data-modo="calmado"] .sheet,
+body[data-modo="calmado"] .glass-sheet {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* El tirón para actualizar se queda sin el giro infinito y sin la flecha. */
+body[data-modo="calmado"] .ptr { transition: none !important; }
+body[data-modo="calmado"] .ptr.is-refreshing svg,
+body[data-modo="calmado"] .ptr.is-refreshing .ptr-ico {
+  animation: none !important;
+}
+
+/* La carga sin fin se esconde en reposo: queda el botón de "más notas" si el
+   armazón lo tiene, para cargar a pedido en vez de por scroll. */
+body[data-modo="calmado"] #stream-end { display: none; }
+body[data-modo="calmado"] .stream-loading,
+body[data-modo="calmado"] .spinner,
+body[data-modo="calmado"] [data-loading-ico] {
+  animation: none !important;
+}
+
+/* Nada de transformaciones en hover por gusto: el único movimiento permitido
+   en calmo es el que confirma una acción. */
+body[data-modo="calmado"] .story-card:hover { transform: none; }
+
+/* La nota del modo en Ajustes. */
+.set-note {
+  margin: .6rem 0 1.2rem;
+  font-family: var(--sans);
+  font-size: .82rem;
+  line-height: 1.45;
+  color: var(--muted, var(--ink));
+  opacity: .78;
+}

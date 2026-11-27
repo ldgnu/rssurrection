@@ -54,6 +54,13 @@
     <button class="theme-btn" type="button" data-theme-set="gruvbox">Gruvbox</button>
   </div>
 
+  <h2 class="set-h2">Modo</h2>
+  <div class="theme-picker" role="group" aria-label="Modo de la interfaz">
+    <button class="theme-btn" type="button" data-modo-set="calmado" aria-pressed="{{if .Calm}}true{{else}}false{{end}}">Calmado</button>
+    <button class="theme-btn" type="button" data-modo-set="completo" aria-pressed="{{if .Calm}}false{{else}}true{{end}}">Completo</button>
+  </div>
+  <p class="set-note">Calmado esconde los contadores, la barra de progreso, la carga sin fin y las animaciones.</p>
+
   <h2 class="set-h2">Fuentes</h2>
   <div class="set-panel">
     <p class="set-line"><strong>FreshRSS</strong> <span class="mono">{{.BaseURL}}</span></p>

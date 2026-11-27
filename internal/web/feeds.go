@@ -244,6 +244,7 @@ func (s *Server) handleRemoveFeed(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) renderFeeds(w http.ResponseWriter, r *http.Request, data feedsData) {
+	s.modeFor(r, &data.pageData)
 	t, ok := s.pages["feeds"]
 	if !ok {
 		http.Error(w, "template missing", http.StatusInternalServerError)

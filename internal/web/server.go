@@ -180,6 +180,7 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	mux.HandleFunc("POST /feeds/remove", s.handleRemoveFeed)
 	mux.HandleFunc("POST /api/summary", s.handleSummary)
 	mux.HandleFunc("POST /api/ask", s.handleAsk)
+	mux.HandleFunc("POST /api/modo", s.handleMode)
 	mux.HandleFunc("POST /api/translate", s.handleTranslate)
 	mux.HandleFunc("POST /api/star", s.handleStar)
 	mux.HandleFunc("POST /api/read", s.handleRead)
@@ -204,6 +205,7 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 
 	s.handler = chain(mux,
 		s.recoverPanic,
+		s.modeFromCookie,
 		s.securityHeaders,
 		s.logRequests,
 		s.sessionAuth,
@@ -278,6 +280,8 @@ type pageData struct {
 	Notice          string
 	AIModel         string
 	AIError         string
+	Calm            bool   // sin contadores rojos, progreso ni carga infinita
+	Mode            string // calmado | completo
 	Regional        []string
 	HasRegional     bool
 	CategoryCounts  map[string]int
@@ -288,8 +292,41 @@ type pageData struct {
 	BackHref        string
 }
 
+// modeKey guarda el modo elegido en el contexto del request.
+type modeKey struct{}
+
+// modeFromCookie resuelve el modo activo: la cookie manda, y si no hay vale el
+// que diga la configuración.
+func (s *Server) modeFromCookie(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mode := s.cfg.Mode
+		if c, err := r.Cookie("rssr_modo"); err == nil {
+			if c.Value == "calmado" || c.Value == "completo" {
+				mode = c.Value
+			}
+		}
+		ctx := context.WithValue(r.Context(), modeKey{}, mode)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// pageDataFor arma los datos base con el modo del request.
+func (s *Server) modeFor(r *http.Request, data *pageData) {
+	mode := modeOf(r)
+	data.Calm = mode != "completo"
+	data.Mode = mode
+}
+
+func modeOf(r *http.Request) string {
+	if v, ok := r.Context().Value(modeKey{}).(string); ok {
+		return v
+	}
+	return "calmado"
+}
+
 func (s *Server) baseData(title, nav string) pageData {
 	return pageData{
+		Calm:       s.cfg.Mode != "completo", // se ajusta en modeFor
 		Title:      title,
 		Nav:        nav,
 		Version:    buildinfo.Version,
@@ -402,6 +439,26 @@ func (s *Server) invalidateTags() {
 }
 
 func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page string, data any) {
+	// El modo (calmado / completo) sale del request, no de la config, así el
+	// cambio vale al instante. Las páginas arman su struct por valor y lo pasan
+	// por valor, así que hay que pisar la copia local y devolverla al template.
+	switch d := data.(type) {
+	case pageData:
+		s.modeFor(r, &d)
+		data = d
+	case *pageData:
+		s.modeFor(r, d)
+	case feedsData:
+		s.modeFor(r, &d.pageData)
+		data = d
+	case *feedsData:
+		s.modeFor(r, &d.pageData)
+	case importData:
+		s.modeFor(r, &d.pageData)
+		data = d
+	case *importData:
+		s.modeFor(r, &d.pageData)
+	}
 	t, ok := s.pages[page]
 	if !ok {
 		http.Error(w, "template missing", http.StatusInternalServerError)

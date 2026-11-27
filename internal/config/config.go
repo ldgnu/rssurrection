@@ -38,6 +38,10 @@ type Config struct {
 	SigningSecret   string
 	AuthUser        string
 	AuthPassword    string
+	// Mode es "calmado" o "completo". El calmo es el de fábrica: apaga los
+	// contadores rojos, la barra de progreso, la carga infinita y las
+	// animaciones. Se cambia en Ajustes y queda en una cookie.
+	Mode string
 }
 
 // RegionalSource is a public news feed outside FreshRSS.
@@ -128,6 +132,15 @@ func Load(getenv Lookup) (Config, error) {
 			errs = append(errs, fmt.Errorf("RSSURRECTION_LISTEN_ADDR: %w", err))
 		} else {
 			cfg.ListenAddr = v
+		}
+	}
+
+	cfg.Mode = "calmado"
+	if v := strings.ToLower(strings.TrimSpace(getenv("RSSURRECTION_MODE"))); v != "" {
+		if v != "calmado" && v != "completo" {
+			errs = append(errs, fmt.Errorf("RSSURRECTION_MODE: tiene que ser calmado o completo"))
+		} else {
+			cfg.Mode = v
 		}
 	}
 

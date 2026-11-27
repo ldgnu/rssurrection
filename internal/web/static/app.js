@@ -18,6 +18,10 @@
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
+  // El modo lo resuelve el servidor y lo deja en <body data-modo>. Todo lo que
+  // se apaga en calmo cuelga de acá para no preguntarlo en diez lugares.
+  function calmMode() { return document.body.getAttribute('data-modo') === 'calmado'; }
+
   /* ---------- toast ---------- */
   var toastEl = null, toastTimer = 0;
   function toast(msg) {
@@ -139,6 +143,40 @@
         b.addEventListener('click', function () { applyFont(b.getAttribute('data-font')); });
       });
     }
+  });
+
+  /* ---------- modo calmado / completo ---------- */
+  safe('modo', function () {
+    var btns = Array.prototype.slice.call(document.querySelectorAll('[data-modo-set]'));
+    if (!btns.length) return;
+
+    function apply(mode) {
+      document.body.setAttribute('data-modo', mode);
+      btns.forEach(function (b) {
+        b.setAttribute('aria-pressed', b.getAttribute('data-modo-set') === mode ? 'true' : 'false');
+      });
+      // El estado vive en la cookie y el HTML lo relee en la próxima carga: sin
+      // recargar, los badges y la portada seguirían como estaban.
+      window.location.href = window.location.pathname + window.location.search;
+    }
+
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var mode = b.getAttribute('data-modo-set');
+        if (document.body.getAttribute('data-modo') === mode) return;
+        b.disabled = true;
+        fetch('/api/modo', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: mode })
+        }).then(function (r) {
+          if (!r.ok) throw new Error(r.status);
+          apply(mode);
+        }).catch(function () {
+          b.disabled = false;
+          toast('No se pudo cambiar el modo');
+        });
+      });
+    });
   });
 
   /* ---------- tema ---------- */
@@ -688,6 +726,7 @@
     }
 
     stream.addEventListener('scroll', function () {
+      if (calmMode()) return; // en calmo la carga no se dispara sola
       if (stream.scrollTop + stream.clientHeight * 2.5 >= stream.scrollHeight) loadMore();
     }, { passive: true });
 
