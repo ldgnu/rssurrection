@@ -72,6 +72,7 @@ type Server struct {
 	regional *regional.Fetcher
 
 	limiter *loginLimiter
+	aiLimit *aiLimiter
 
 	sumMu       sync.Mutex
 	summaries   map[string]summaryEntry
@@ -117,6 +118,9 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 		"fmtDur": func(d time.Duration) string { return strconv.FormatInt(d.Milliseconds(), 10) + " ms" },
 	}
 	s.limiter = &loginLimiter{fails: make(map[string][]time.Time)}
+	// 30 llamadas a la IA cada 5 minutos por sesión. Alcanza para leer un rato
+	// sin que un bucle del front queme el saldo del proveedor.
+	s.aiLimit = newAILimiter(30, 5*time.Minute)
 	s.assetVer = s.assetVersion()
 	s.pages = make(map[string]*template.Template, 4)
 	for _, name := range []string{"home", "setup", "diag", "error", "article", "feeds", "categorias", "ajustes", "menu", "login", "acciones", "escritorio", "descubrir", "importar"} {
@@ -541,7 +545,7 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		h := w.Header()
 		h.Set("Content-Security-Policy",
 			"default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "+
-				"base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+				"object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")

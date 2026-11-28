@@ -55,6 +55,49 @@ func (s *Server) authEnabled() bool {
 	return s.cfg.AuthUser != "" && s.cfg.AuthPassword != ""
 }
 
+// aiLimiter acota cuántas llamadas al proveedor de IA se aceptan por sesión en
+// una ventana de tiempo. Sin esto, un bucle en el front (o dos pestañas
+// peleando por el mismo resumen) puede quemar el saldo del proveedor sin que
+// nadie lo note: cada request es una llamada paga.
+type aiLimiter struct {
+	mu    sync.Mutex
+	calls map[string][]time.Time
+	limit int
+	win   time.Duration
+}
+
+func newAILimiter(limit int, win time.Duration) *aiLimiter {
+	return &aiLimiter{calls: make(map[string][]time.Time), limit: limit, win: win}
+}
+
+// allow registra un intento y dice si entra dentro del cupo.
+func (l *aiLimiter) allow(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	recent := l.calls[key][:0]
+	for _, t := range l.calls[key] {
+		if now.Sub(t) < l.win {
+			recent = append(recent, t)
+		}
+	}
+	if len(recent) >= l.limit {
+		l.calls[key] = recent
+		return false
+	}
+	recent = append(recent, now)
+	l.calls[key] = recent
+	return true
+}
+
+// aiKey identifica la sesión que está gastando cuota.
+func (s *Server) aiKey(r *http.Request) string {
+	if c, err := r.Cookie(sessionCookie); err == nil {
+		return "s:" + c.Value
+	}
+	return "ip:" + clientIP(r)
+}
+
 func (s *Server) sessionToken(exp int64) string {
 	mac := hmac.New(sha256.New, []byte(s.cfg.SigningSecret))
 	fmt.Fprintf(mac, "%d", exp)
@@ -113,6 +156,62 @@ func (s *Server) sessionAuth(next http.Handler) http.Handler {
 	})
 }
 
+// clientIP devuelve la IP real del cliente para el rate limit de login.
+//
+// Detrás del túnel de Cloudflare, RemoteAddr es siempre la IP del proxy, así
+// que usarla como clave hace que el límite de intentos sea global: cinco
+// fallos de cualquiera bloquean a todos. Se prefiere CF-Connecting-IP (que
+// Cloudflare sobrescribe y no se puede inyectar desde el exterior), después
+// X-Forwarded-For sólo si el peer inmediato es de la red local, y si nada de
+// eso es válido se cae a RemoteAddr.
+func clientIP(r *http.Request) string {
+	if ip := parseIPHeader(r.Header.Get("CF-Connecting-IP")); ip != "" {
+		return ip
+	}
+	if peer, _, err := net.SplitHostPort(r.RemoteAddr); err == nil && isPrivateIP(peer) {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			parts := strings.Split(xff, ",")
+			// La primera entrada es el cliente original.
+			if ip := parseIPHeader(parts[0]); ip != "" {
+				return ip
+			}
+		}
+	}
+	if peer, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		return peer
+	}
+	return r.RemoteAddr
+}
+
+// parseIPHeader valida que el valor sea una IP y la devuelve normalizada.
+func parseIPHeader(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return ""
+	}
+	ip := net.ParseIP(v)
+	if ip == nil {
+		return ""
+	}
+	return ip.String()
+}
+
+// isPrivateIP reporta si la IP es de loopback, red privada, link-local o la
+// red de Tailscale (100.64/10), donde vive el reverse proxy de la casa.
+func isPrivateIP(s string) bool {
+	ip := net.ParseIP(s)
+	if ip == nil {
+		return false
+	}
+	if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() {
+		return true
+	}
+	if ip4 := ip.To4(); ip4 != nil && ip4[0] == 100 && ip4[1] >= 64 && ip4[1] <= 127 {
+		return true
+	}
+	return false
+}
+
 func shortUA(ua string) string {
 	if len(ua) > 70 {
 		return ua[:70]
@@ -133,7 +232,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	ip := clientIP(r)
 	if s.limiter.blocked(ip) {
 		s.renderLogin(w, r, http.StatusTooManyRequests, "Demasiados intentos. Esperá unos minutos.")
 		return

@@ -105,6 +105,13 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "cross-origin request refused"})
 		return
 	}
+	if s.aiLimit != nil && !s.aiLimit.allow(s.aiKey(r)) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]any{
+			"error":   "ai rate limited",
+			"message": "Muchas preguntas seguidas. Esperá unos minutos.",
+		})
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxStarBody)
 	var req struct {
 		Key string `json:"key"`
@@ -176,6 +183,13 @@ func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request) {
 	}
 	if !sameOrigin(r) {
 		writeJSON(w, http.StatusForbidden, map[string]any{"error": "cross-origin request refused"})
+		return
+	}
+	if s.aiLimit != nil && !s.aiLimit.allow(s.aiKey(r)) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]any{
+			"error":   "ai rate limited",
+			"message": "Muchas preguntas seguidas. Esperá unos minutos.",
+		})
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxStarBody)
