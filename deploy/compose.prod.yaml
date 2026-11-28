@@ -5,6 +5,9 @@ services:
       context: ..
       args:
         VERSION: ${RSSURRECTION_VERSION:-1.0.0}
+        # Sin esto el binario queda con Commit="none" y no hay forma de saber
+        # qué código corre mirando la imagen. Compose lo resuelve al construir.
+        COMMIT: ${RSSURRECTION_COMMIT:-none}
     image: rssurrection:local
     container_name: rssurrection
     restart: unless-stopped
