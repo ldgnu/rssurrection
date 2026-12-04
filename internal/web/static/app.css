@@ -80,9 +80,12 @@ code, .mono { font-family: var(--mono); font-size: .85em; }
 }
 .chip-cat[aria-current="page"] { background: var(--accent); border-color: var(--accent); color: #fff9f2; }
 
-/* --- Stream: una noticia por pantalla --- */
+/* --- Stream: una noticia por pantalla ---
+   El body es flex-column y ya ocupa la pantalla: el chrome y el dock se
+   reparten el alto solos. Fijar 100dvh acá adentro duplicaba la altura y
+   en modo app (sin la barra de Safari) cortaba contenido arriba y abajo. */
 body.is-stream { height: 100dvh; overflow: hidden; }
-body.is-stream main#main { flex: 1 1 auto; height: 100dvh; min-height: 0; overflow: hidden; }
+body.is-stream main#main { flex: 1 1 auto; min-height: 0; overflow: hidden; }
 
 .stream {
   flex: 1 1 auto; min-height: 0;

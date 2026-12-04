@@ -88,6 +88,8 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	// Limpieza de noticias viejas (se corta con el contexto del servidor).
+	srv.RunAutoRead(ctx)
 
 	httpSrv := &http.Server{
 		Addr:              cfg.ListenAddr,

@@ -217,6 +217,12 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	return s, nil
 }
 
+// RunAutoRead arranca la limpieza de noticias viejas. Se llama desde main
+// para poder cortarla con el contexto del servidor.
+func (s *Server) RunAutoRead(ctx context.Context) {
+	s.startAutoRead(ctx)
+}
+
 // assetVersion hashes the embedded CSS and JS so their URLs can change on
 // every deploy. iOS PWAs cache aggressively; this is the only reliable way to
 // make a new build land.

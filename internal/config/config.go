@@ -42,6 +42,9 @@ type Config struct {
 	// contadores rojos, la barra de progreso, la carga infinita y las
 	// animaciones. Se cambia en Ajustes y queda en una cookie.
 	Mode string
+	// AutoReadDays marca como leídas las noticias más viejas que N días.
+	// 0 apaga la limpieza.
+	AutoReadDays int
 }
 
 // RegionalSource is a public news feed outside FreshRSS.
@@ -141,6 +144,16 @@ func Load(getenv Lookup) (Config, error) {
 			errs = append(errs, fmt.Errorf("RSSURRECTION_MODE: tiene que ser calmado o completo"))
 		} else {
 			cfg.Mode = v
+		}
+	}
+
+	cfg.AutoReadDays = 4
+	if v := strings.TrimSpace(getenv("RSSURRECTION_AUTO_READ_DAYS")); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			errs = append(errs, fmt.Errorf("RSSURRECTION_AUTO_READ_DAYS: tiene que ser un entero mayor o igual a 0"))
+		} else {
+			cfg.AutoReadDays = n
 		}
 	}
 

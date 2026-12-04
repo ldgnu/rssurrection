@@ -180,11 +180,14 @@ func (it Item) link() string {
 	return ""
 }
 
+// bodyHTML devuelve el cuerpo del artículo. `Content` es el cuerpo completo
+// que manda el feed y `Summary` suele ser un recorte de 180-400 caracteres:
+// Content gana siempre que exista, si no la nota se ve cortada al pedo.
 func (it Item) bodyHTML() string {
-	if s := strings.TrimSpace(it.Summary.Content); s != "" {
-		return s
+	if c := strings.TrimSpace(it.Content.Content); c != "" {
+		return c
 	}
-	return strings.TrimSpace(it.Content.Content)
+	return strings.TrimSpace(it.Summary.Content)
 }
 
 func (it Item) labels() []string {
