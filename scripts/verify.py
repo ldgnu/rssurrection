@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Batería de pruebas de RSSurrection contra una instancia local.
 
-Uso: python3 scripts/verify.py [http://127.0.0.1:8099]
+Uso: python3 scripts/verify.py [http://127.0.0.1:8099] [usuario clave]
+o bien VERIFY_USER / VERIFY_PASS en el entorno. Si el sitio tiene login
+(RSSURRECTION_AUTH_USER/PASSWORD), sin credenciales todas las páginas
+devuelven 303 y la batería da ~55 fallos truchos.
 No toca datos: el único POST que escribe (star/unstar) restaura el estado.
 """
 import json
@@ -12,8 +15,31 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import http.cookiejar
+import os
+
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8099").rstrip("/")
 ORIGIN = BASE
+USER = sys.argv[2] if len(sys.argv) > 2 else os.environ.get("VERIFY_USER", "")
+PASS = sys.argv[3] if len(sys.argv) > 3 else os.environ.get("VERIFY_PASS", "")
+COOKIES = http.cookiejar.CookieJar()
+OPENER = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(COOKIES))
+
+
+def login():
+    if not USER or not PASS:
+        return
+    opener = OPENER
+    opener.open(BASE + "/login")
+    body = urllib.parse.urlencode({"usuario": USER, "clave": PASS}).encode()
+    req = urllib.request.Request(BASE + "/login", data=body, method="POST",
+                                 headers={"Content-Type": "application/x-www-form-urlencoded"})
+    with opener.open(req) as resp:
+        if "/login" in resp.geturl():
+            sys.exit("verify: login rechazado, revisá usuario/clave")
+
+
+login()
 fails = []
 warns = []
 oks = []
@@ -30,7 +56,7 @@ def req(path, method="GET", data=None, headers=None, follow=True):
         hdrs["Content-Type"] = "application/json"
     r = urllib.request.Request(url, data=body, headers=hdrs, method=method)
     try:
-        with urllib.request.urlopen(r) as resp:
+        with OPENER.open(r) as resp:
             return resp.status, dict(resp.headers), resp.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         return e.code, dict(e.headers), e.read().decode("utf-8", "replace")
@@ -54,7 +80,7 @@ def post_form(path, data, origin=None):
         hdrs["Origin"] = origin
     r = urllib.request.Request(BASE + path, data=body, headers=hdrs, method="POST")
     try:
-        with urllib.request.urlopen(r) as resp:
+        with OPENER.open(r) as resp:
             return resp.status
     except urllib.error.HTTPError as e:
         return e.code

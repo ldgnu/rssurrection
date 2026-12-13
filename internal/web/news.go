@@ -47,6 +47,7 @@ type articleView struct {
 	Href        string
 	NextKey     string // key of the following story in the stream
 	ReadMinutes int    // rough reading time, article page only
+	TextLen     int    // visible characters left after cleaning the body
 	Priority    bool   // first cards load eagerly
 	Lang        string // "en" when the source needs translation
 }
@@ -569,6 +570,12 @@ func readingMinutes(html string) int {
 	return m
 }
 
+// textLength cuenta los caracteres visibles de un fragmento HTML. Sirve para
+// distinguir una nota de verdad de un feed que sólo manda el titular.
+func textLength(html string) int {
+	return len([]rune(strings.TrimSpace(htmlsafe.Text(html))))
+}
+
 // isNumericKey guards the ?n= parameter: FreshRSS keys are all digits.
 func isNumericKey(s string) bool {
 	if s == "" || len(s) > 24 {
@@ -890,6 +897,10 @@ func (s *Server) handleArticle(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	data.Content = template.HTML(htmlsafe.Fragment(body))
+	// Muchos feeds sólo traen el titular y dos líneas de resumen: el lector se
+	// queda sin nada que leer. Se guarda cuánto texto quedó para ofrecer el
+	// original en el cuerpo del artículo y no escondido en el menú.
+	v.TextLen = textLength(string(data.Content))
 	if strings.TrimSpace(a.ContentHTML) == "" {
 		data.DiagErr = "FreshRSS no guardó contenido para este artículo. Abrí el original."
 	}
