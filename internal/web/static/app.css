@@ -177,7 +177,7 @@ body.is-stream main#main { flex: 1 1 auto; min-height: 0; overflow: hidden; }
 .hud-sep { margin: 0 .2rem; opacity: .5; }
 
 /* --- Lector --- */
-.reader-wrap { max-width: 42rem; margin: 0 auto; padding: 1rem .95rem calc(2rem + env(safe-area-inset-bottom)); }
+.reader-wrap { max-width: 42rem; margin: 0 auto; padding: calc(1rem + env(safe-area-inset-top)) .95rem calc(2rem + env(safe-area-inset-bottom)); }
 .reader-meta { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; font-variant: small-caps; font-size: .78rem; color: var(--ink-soft); margin: 0 0 .5rem; }
 .reader-meta .src { color: var(--accent); font-weight: 600; }
 .reader-title { font-family: var(--serif); font-size: clamp(1.65rem, 6.6vw, 2.4rem); line-height: 1.1; letter-spacing: -.02em; margin: 0 0 .55rem; font-weight: 600; }
@@ -1541,8 +1541,15 @@ body.is-stream main#main {
   height: auto;
   min-height: 0;
   padding-bottom: 0;
+  /* En la app instalada de iOS (black-translucent) el contenido subía hasta
+     debajo de la barra de estado/Dynamic Island. Dejamos la franja del
+     safe-area pintada con el fondo del tema y arrancamos el stream abajo. */
+  padding-top: env(safe-area-inset-top);
+  background: var(--bg);
 }
-body.is-stream .stream { height: 100%; }
+body.is-stream .stream { height: auto; flex: 1 1 auto; }
+/* El corazón ya no necesita descontar el safe-area: el stream arranca abajo. */
+body.is-stream .card-like { top: .75rem; }
 
 /* ================= Contador de no leídas en el dock ================= */
 .tab-ico { position: relative; display: inline-flex; }
