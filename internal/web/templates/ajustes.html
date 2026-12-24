@@ -61,6 +61,20 @@
   </div>
   <p class="set-note">Calmado esconde los contadores, la barra de progreso, la carga sin fin y las animaciones.</p>
 
+  <h2 class="set-h2">Reglas</h2>
+  <div class="set-panel">
+    <label class="set-check" for="triage-toggle">
+      <input type="checkbox" id="triage-toggle">
+      Gestos estilo Flit: deslizar a la derecha guarda para después y a la izquierda descarta
+    </label>
+    <p class="set-note">En escritorio: <strong>s</strong> guarda, <strong>e</strong> descarta, <strong>o</strong> abre.</p>
+    <label class="set-line" for="block-words"><strong>Palabras bloqueadas</strong></label>
+    <p class="set-note">Si el título contiene alguna, la nota no aparece en la portada (una por línea).</p>
+    <textarea id="block-words" rows="4" placeholder="fútbol&#10;horóscopo"></textarea>
+    <button class="theme-btn" type="button" id="block-save">Guardar reglas</button>
+    <span class="muted" id="block-status"></span>
+  </div>
+
   <h2 class="set-h2">Fuentes</h2>
   <div class="set-panel">
     <p class="set-line"><strong>FreshRSS</strong> <span class="mono">{{.BaseURL}}</span></p>

@@ -24,7 +24,7 @@
 
   /* ---------- toast ---------- */
   var toastEl = null, toastTimer = 0;
-  function toast(msg) {
+  function toast(msg, actionLabel, actionFn) {
     try {
       if (!toastEl) {
         toastEl = document.createElement('div');
@@ -32,11 +32,53 @@
         toastEl.setAttribute('role', 'status');
         document.body.appendChild(toastEl);
       }
-      toastEl.textContent = msg;
+      toastEl.textContent = '';
+      var span = document.createElement('span');
+      span.textContent = msg;
+      toastEl.appendChild(span);
+      if (actionLabel && typeof actionFn === 'function') {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'toast-action';
+        btn.textContent = actionLabel;
+        btn.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          toastEl.classList.remove('is-visible');
+          actionFn();
+        });
+        toastEl.appendChild(btn);
+      }
       toastEl.classList.add('is-visible');
       window.clearTimeout(toastTimer);
-      toastTimer = window.setTimeout(function () { toastEl.classList.remove('is-visible'); }, 1800);
+      toastTimer = window.setTimeout(function () { toastEl.classList.remove('is-visible'); },
+        actionLabel ? 5200 : 1800);
     } catch (e) { /* nunca romper por un toast */ }
+  }
+
+  /* ---------- reglas del lector (localStorage) ---------- */
+  function triageEnabled() {
+    try { return localStorage.getItem('rssr-triage') !== '0'; } catch (e) { return true; }
+  }
+  function blockedWords() {
+    try {
+      var raw = JSON.parse(localStorage.getItem('rssr-block') || '[]');
+      return (Array.isArray(raw) ? raw : []).map(function (w) { return String(w).trim().toLowerCase(); })
+        .filter(function (w) { return w.length > 1; });
+    } catch (e) { return []; }
+  }
+  function applyBlocked(root) {
+    var words = blockedWords();
+    if (!words.length) return;
+    $$('.story-card:not(.story-end)', root || document).forEach(function (card) {
+      var t = (card.getAttribute('data-title') || (card.querySelector('[data-title]') || card).getAttribute('data-title') || '').toLowerCase();
+      if (!t) {
+        var h = card.querySelector('.story-headline');
+        t = h ? h.textContent.toLowerCase() : '';
+      }
+      var hit = words.some(function (w) { return t.indexOf(w) !== -1; });
+      card.classList.toggle('is-blocked', hit);
+    });
   }
 
   function copyText(text) {
@@ -676,24 +718,48 @@
   safe('stream', function () {
     var stream = $('#stream');
     if (!stream) return;
+    applyBlocked(stream);
 
     var loading = false;
 
-    function cards() { return $$('.story-card:not(.story-end)', stream); }
+    function cards() { return $$('.story-card:not(.story-end):not(.is-blocked)', stream); }
     function current() {
       return stream.clientHeight ? Math.round(stream.scrollTop / stream.clientHeight) : 0;
     }
     function goTo(i) {
       stream.scrollTo({ top: i * stream.clientHeight, behavior: 'smooth' });
     }
+    function ensureLabels(card) {
+      if (!card || card.querySelector('.swipe-label')) return;
+      var later = document.createElement('span');
+      later.className = 'swipe-label label-later';
+      later.textContent = 'PARA DESPUÉS';
+      var skip = document.createElement('span');
+      skip.className = 'swipe-label label-skip';
+      skip.textContent = 'DESCARTAR';
+      card.appendChild(later);
+      card.appendChild(skip);
+    }
+    function heartOf(card) { return card ? card.querySelector('.card-like') : null; }
 
     document.addEventListener('keydown', function (e) {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '')) return;
       if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); goTo(current() + 1); }
       if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); goTo(current() - 1); }
       if (fullView()) {
         if (e.key === 'ArrowRight') { e.preventDefault(); goTo(Math.min(current() + 1, cards().length - 1)); }
         if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(Math.max(current() - 1, 0)); }
+        // Atajos de teclado (escritorio): s = guardar, e/x = descartar, o/Enter = abrir
+        var c = cards()[current()];
+        if (c) {
+          if (e.key === 's' || e.key === 'S') { e.preventDefault(); triage(c, current(), 'star'); }
+          else if (e.key === 'e' || e.key === 'E' || e.key === 'x' || e.key === 'X') { e.preventDefault(); triage(c, current(), 'read'); }
+          else if (e.key === 'o' || e.key === 'O' || e.key === 'Enter') {
+            var lk = c.querySelector('.story-link');
+            if (lk) { e.preventDefault(); lk.click(); }
+          }
+        }
       }
     });
 
@@ -720,6 +786,7 @@
           if (end) stream.insertBefore(node, end); else stream.appendChild(node);
         }
         stream.setAttribute('data-next', res.next);
+        applyBlocked(stream);
         if (!res.next && end) end.remove();
       }).catch(function () { toast('No se pudieron cargar más noticias'); })
         .then(function () { loading = false; });
@@ -748,6 +815,7 @@
       maxDx = 0;
       maxDy = 0;
       dragCard = fullView() ? cards()[current()] : null;
+      if (dragCard && triageEnabled()) ensureLabels(dragCard);
     }
 
     function track(e) {
@@ -764,7 +832,15 @@
       // La nota sigue al dedo cuando el gesto es claramente horizontal.
       if (dragCard && Math.abs(maxDx) > 12 && Math.abs(maxDx) > Math.abs(maxDy) * 1.4) {
         dragCard.style.transition = 'none';
-        dragCard.style.transform = 'translateX(' + (maxDx * 0.55) + 'px)';
+        var tri = triageEnabled();
+        dragCard.style.transform = 'translateX(' + (maxDx * 0.55) + 'px)' +
+          (tri ? ' rotate(' + (maxDx * 0.018) + 'deg)' : '');
+        if (tri) {
+          var lt = dragCard.querySelector('.label-later');
+          var sk = dragCard.querySelector('.label-skip');
+          if (lt) lt.style.opacity = Math.max(0, Math.min(1, maxDx / 90));
+          if (sk) sk.style.opacity = Math.max(0, Math.min(1, -maxDx / 90));
+        }
       }
     }
 
@@ -783,7 +859,13 @@
       }
       var card = dragCard;
       dragCard = null;
-      if (card) { card.style.transition = ''; card.style.transform = ''; }
+      if (card) {
+        card.style.transition = '';
+        card.style.transform = '';
+        var lt0 = card.querySelector('.label-later'), sk0 = card.querySelector('.label-skip');
+        if (lt0) lt0.style.opacity = '';
+        if (sk0) sk0.style.opacity = '';
+      }
 
       // Desliz corto hacia abajo: marcar como leída. Tiene que ser vertical,
       // no mover el scroll (si no, sería pasar de nota) y no ser el tirón de
@@ -797,6 +879,13 @@
       if (Math.abs(maxDx) < 40) return;
       if (Math.abs(maxDx) < Math.abs(maxDy) * 1.15) return;
       suppressClickUntil = Date.now() + 450;
+
+      // Estilo Flit: derecha = guardar para después, izquierda = descartar.
+      // Si el gesto de triage está desactivado, sigue la navegación de siempre.
+      if (fullView() && triageEnabled() && Math.abs(maxDx) >= 70) {
+        var tc = cards()[current()];
+        if (tc) { triage(tc, current(), maxDx > 0 ? 'star' : 'read'); return; }
+      }
 
       // Una por pantalla: la izquierda pasa a la siguiente nota y la derecha
       // vuelve a la anterior. En el borde se comporta como el menú.
@@ -833,6 +922,66 @@
         card.classList.add('is-read');
         toast('Marcada como leída');
       }).catch(function () { toast('No se pudo marcar'); });
+    }
+
+    // triage: aplica la acción tipo Flit y avanza a la próxima tarjeta, con deshacer.
+    function triage(card, idx, kind) {
+      if (!card) return;
+      var link = card.querySelector('.story-link');
+      var key = link ? link.getAttribute('data-key') : '';
+      if (!key) return;
+      var heart = heartOf(card);
+      var list = cards();
+      var nextIdx = idx + 1 < list.length ? idx + 1 : -1;
+      var wasStar = card.classList.contains('is-starred') || (heart && heart.getAttribute('data-starred') === '1');
+      var wasRead = card.classList.contains('is-read');
+      var url = kind === 'star' ? '/api/star' : '/api/read';
+      var payload = kind === 'star' ? { key: key, starred: true } : { key: key, read: true };
+      var already = kind === 'star' ? wasStar : wasRead;
+
+      function visual(on) {
+        if (kind === 'star') {
+          card.classList.toggle('is-starred', on);
+          if (heart) {
+            heart.setAttribute('data-starred', on ? '1' : '0');
+            heart.classList.toggle('is-on', on);
+            heart.setAttribute('aria-pressed', on ? 'true' : 'false');
+          }
+        } else {
+          card.classList.toggle('is-read', on);
+        }
+      }
+
+      function advance() {
+        if (nextIdx > 0 || nextIdx === 0) {
+          if (idx !== nextIdx) flip(idx, nextIdx, kind === 'star' ? -1 : 1);
+        }
+      }
+
+      if (already) {
+        advance();
+        toast(kind === 'star' ? 'Ya estaba para después' : 'Ya estaba leída');
+        return;
+      }
+      visual(true);
+      fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        advance();
+        toast(kind === 'star' ? 'Guardada para después' : 'Descartada', 'Deshacer', function () {
+          visual(false);
+          fetch(url, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(kind === 'star' ? { key: key, starred: false } : { key: key, read: false })
+          }).catch(function () {});
+          goTo(idx);
+        });
+      }).catch(function () {
+        visual(false);
+        toast('No se pudo guardar el cambio');
+      });
     }
 
     // flip cambia de nota con un deslizamiento lateral: la que sale se va,
@@ -882,7 +1031,9 @@
         if (localStorage.getItem('rssr-swipe-hint') === '1') return;
         localStorage.setItem('rssr-swipe-hint', '1');
       } catch (err) { return; }
-      setTimeout(function () { toast('Deslizá para pasar de nota'); }, 1800);
+      setTimeout(function () {
+        toast(triageEnabled() ? 'Deslizá: → para después · ← descartar' : 'Deslizá para pasar de nota');
+      }, 1800);
     });
   });
 
@@ -911,6 +1062,7 @@
         '<p class="mini-title"></p>' +
         '<button class="mini-item" type="button" data-mini="star"></button>' +
         '<button class="mini-item" type="button" data-mini="read"></button>' +
+        '<button class="mini-item" type="button" data-mini="note">Agregar nota</button>' +
         '<button class="mini-item" type="button" data-mini="open">Abrir nota</button>' +
         '<button class="mini-item mini-cancel" type="button" data-mini="close">Cancelar</button>';
       document.body.appendChild(backdrop);
@@ -924,6 +1076,7 @@
         var action = btn.getAttribute('data-mini');
         if (action === 'close') { cerrar(); return; }
         if (action === 'open') { location.href = activo.link.getAttribute('href'); return; }
+        if (action === 'note') { nota(activo); cerrar(); return; }
         accion(activo, action);
         cerrar();
       });
@@ -938,9 +1091,26 @@
       var read = tarjeta.classList.contains('is-read');
       $('[data-mini="star"]', sheet).textContent = starred ? 'Quitar de guardados' : 'Guardar';
       $('[data-mini="read"]', sheet).textContent = read ? 'Marcar como no leída' : 'Marcar como leída';
+      try {
+        var savedNote = localStorage.getItem('rssr-note:' + link.getAttribute('data-key'));
+        $('[data-mini="note"]', sheet).textContent = savedNote ? 'Editar nota' : 'Agregar nota';
+      } catch (e) {}
       $('.mini-title', sheet).textContent = link.getAttribute('data-title') || '';
       sheet.classList.add('is-open');
       backdrop.classList.add('is-open');
+    }
+
+    // nota guarda una nota personal de la tarjeta (localStorage, por dispositivo).
+    function nota(ctx) {
+      var key = ctx.link.getAttribute('data-key');
+      if (!key) return;
+      var store = 'rssr-note:' + key, cur = '';
+      try { cur = localStorage.getItem(store) || ''; } catch (e) {}
+      var v = window.prompt('Nota personal (vacío para borrar)', cur);
+      if (v === null) return;
+      v = v.trim();
+      try { if (v) localStorage.setItem(store, v); else localStorage.removeItem(store); } catch (e) {}
+      toast(v ? 'Nota guardada' : 'Nota borrada');
     }
 
     // accion aplica el cambio en la tarjeta y en FreshRSS.
@@ -1343,6 +1513,27 @@
     zone.addEventListener('touchcancel', reset, { passive: true });
     stream.addEventListener('touchcancel', reset, { passive: true });
   });
+  /* ---------- reglas estilo Flit (palabras bloqueadas + gestos) ---------- */
+  safe('flit-rules', function () {
+    var ta = $('#block-words'), btn = $('#block-save'), st = $('#block-status'), tg = $('#triage-toggle');
+    if (!ta && !tg) return;
+    function paint() {
+      if (ta) { try { ta.value = (JSON.parse(localStorage.getItem('rssr-block') || '[]') || []).join('\n'); } catch (e) { ta.value = ''; } }
+      if (tg) tg.checked = triageEnabled();
+    }
+    paint();
+    if (btn) btn.addEventListener('click', function () {
+      var ws = (ta.value || '').split(/[\n,]+/).map(function (w) { return w.trim(); })
+        .filter(function (w) { return w.length > 1; });
+      try { localStorage.setItem('rssr-block', JSON.stringify(ws)); } catch (e) {}
+      applyBlocked(document);
+      if (st) st.textContent = ws.length ? (ws.length + ' palabra(s) bloqueada(s)') : 'Sin palabras bloqueadas';
+    });
+    if (tg) tg.addEventListener('change', function () {
+      try { localStorage.setItem('rssr-triage', tg.checked ? '1' : '0'); } catch (e) {}
+    });
+  });
+
   safe('service-worker', function () {
     if (!('serviceWorker' in navigator)) return;
     // Limpieza: si quedó un SW de versiones anteriores, lo desregistramos.

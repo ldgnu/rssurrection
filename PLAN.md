@@ -41,6 +41,12 @@
   decodifica WebP. Las imágenes de `og:image` (a veces de 1 MB) también pasan
   por el resize. Medido: primera pantalla de 3.4 MB a ~79 KB.
 
+- **Etapa 11** — inspirado en Flit: triage con deslizamientos (→ **para después**,
+  ← **descartar**, con etiquetas al arrastrar y **Deshacer**), notas personales
+  por tarjeta (pulsación larga), **palabras bloqueadas** para saltar títulos en
+  la portada, atajos de teclado (`s` guardar, `e` descartar, `o`/Enter abrir) y
+  toast visible con botón de acción. Todo lo nuevo se guarda en `localStorage`
+  y se puede apagar desde Ajustes → Reglas.
 - **Etapa 10** — buscador de fuentes: catálogo `internal/discover/catalog.json`
   (70 feeds verificados con `scripts/check_catalog.py`), autodescubrimiento por
   `<link rel="alternate">` y sondeo de rutas típicas, y feeds por tema.
