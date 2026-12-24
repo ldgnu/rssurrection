@@ -37,5 +37,6 @@ func (s *Server) handleRead(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "freshRSS rejected the change"})
 		return
 	}
+	noteRead(key, req.Read)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "read": req.Read})
 }

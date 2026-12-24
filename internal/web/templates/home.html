@@ -16,7 +16,7 @@
 
 <header class="feed-top">
   <div class="feed-head">
-    <h1 class="feed-kicker">{{if .Saved}}Guardados{{else if .Category}}{{.Category}}{{else}}Portada{{end}}</h1>
+    <h1 class="feed-kicker">{{if .Saved}}{{if eq .SavedTab "leidos"}}Leídos{{else}}Guardados{{end}}{{else if .Category}}{{.Category}}{{else}}Portada{{end}}</h1>
     <a class="feed-view" href="{{.ToggleHref}}" aria-label="{{if .Mosaic}}Ver una nota por pantalla{{else}}Ver mosaico{{end}}" title="{{if .Mosaic}}Una por pantalla{{else}}Mosaico{{end}}">
       {{if .Mosaic}}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 10h16"/></svg>{{else}}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg>{{end}}
     </a>
@@ -25,8 +25,15 @@
     <a class="chip-cat{{if not .Category}} is-on{{end}}" href="/{{if .Mosaic}}?v=mosaic{{end}}"{{if not .Category}} aria-current="page"{{end}}>Todas</a>
     {{if .HasRegional}}<a class="chip-cat{{if eq .Category "Regional"}} is-on{{end}}" href="/regional{{if .Mosaic}}?v=mosaic{{end}}"{{if eq .Category "Regional"}} aria-current="page"{{end}}>Regional</a>{{end}}
     {{range .Categories}}<a class="chip-cat{{if eq .Label $.Category}} is-on{{end}}" href="/c/{{.Slug}}{{if $.Mosaic}}?v=mosaic{{end}}"{{if eq .Label $.Category}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
-    <a class="chip-cat{{if .Saved}} is-on{{end}}" href="/guardados{{if .Mosaic}}?v=mosaic{{end}}"{{if .Saved}} aria-current="page"{{end}}>Guardados</a>
+    <a class="chip-cat{{if and .Saved (ne .SavedTab "leidos")}} is-on{{end}}" href="/guardados{{if .Mosaic}}?v=mosaic{{end}}"{{if and .Saved (ne .SavedTab "leidos")}} aria-current="page"{{end}}>Guardados</a>
   </nav>
+  {{if .Saved}}
+  <nav class="saved-tabs" aria-label="Biblioteca">
+    <a class="saved-tab{{if ne .SavedTab "leidos"}} is-on{{end}}" href="{{.SavedDespuesHref}}"{{if ne .SavedTab "leidos"}} aria-current="page"{{end}}>Para después{{if .SavedCountStr}} <span class="saved-count">{{.SavedCountStr}}</span>{{end}}</a>
+    <a class="saved-tab{{if eq .SavedTab "leidos"}} is-on{{end}}" href="{{.SavedLeidosHref}}"{{if eq .SavedTab "leidos"}} aria-current="page"{{end}}>Leídos{{if .ReadCountStr}} <span class="saved-count">{{.ReadCountStr}}</span>{{end}}</a>
+    <a class="saved-tab" href="/?unread=1{{if .Mosaic}}&v=mosaic{{end}}">No leídos{{if and .UnreadTotal (not .Calm)}} <span class="saved-count">{{badge .UnreadTotal}}</span>{{end}}</a>
+  </nav>
+  {{end}}
 </header>
 
 <div class="stream{{if .Mosaic}} mode-mosaic{{end}}" id="stream"
@@ -132,11 +139,28 @@
   {{end}}
 </nav>
 {{else}}
+{{if .Saved}}
+<header class="feed-top">
+  <div class="feed-head">
+    <h1 class="feed-kicker">{{if eq .SavedTab "leidos"}}Leídos{{else}}Guardados{{end}}</h1>
+  </div>
+  <nav class="saved-tabs" aria-label="Biblioteca">
+    <a class="saved-tab{{if ne .SavedTab "leidos"}} is-on{{end}}" href="{{.SavedDespuesHref}}">Para después{{if .SavedCountStr}} <span class="saved-count">{{.SavedCountStr}}</span>{{end}}</a>
+    <a class="saved-tab{{if eq .SavedTab "leidos"}} is-on{{end}}" href="{{.SavedLeidosHref}}">Leídos{{if .ReadCountStr}} <span class="saved-count">{{.ReadCountStr}}</span>{{end}}</a>
+    <a class="saved-tab" href="/?unread=1{{if .Mosaic}}&v=mosaic{{end}}">No leídos</a>
+  </nav>
+</header>
+{{end}}
 {{if not .DiagErr}}
 <section class="empty">
   {{if .Saved}}
+  {{if eq .SavedTab "leidos"}}
+  <h2>Todavía no leíste nada</h2>
+  <p>Las notas que descartes o marques como leídas aparecen acá.</p>
+  {{else}}
   <h2>Todavía no guardaste nada</h2>
   <p>El corazón de cada noticia la guarda acá.</p>
+  {{end}}
   {{else}}
   <h2>Sin artículos</h2>
   <p>FreshRSS respondió bien pero no devolvió artículos para esta selección.</p>

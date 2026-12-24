@@ -40,6 +40,7 @@ const (
 type DataSource interface {
 	Diag(ctx context.Context) (freshrss.Diag, error)
 	StreamContents(ctx context.Context, q freshrss.StreamQuery) (freshrss.StreamPage, error)
+	ItemIDs(ctx context.Context, q freshrss.IDQuery) (freshrss.IDPage, error)
 	Items(ctx context.Context, keys []string) ([]freshrss.Article, error)
 	Tags(ctx context.Context) ([]freshrss.Tag, error)
 	SetStarred(ctx context.Context, keys []string, starred bool) error
@@ -265,41 +266,46 @@ type pageData struct {
 	HasDiag    bool
 	Now        time.Time
 
-	Articles        []articleView
-	Pages           [][]articleView
-	Next            string
-	Article         *articleView
-	NextKey         string
-	Content         template.HTML
-	Categories      []categoryView
-	Category        string
-	CategorySlug    string
-	Mosaic          bool
-	ToggleHref      string
-	PrevHref        string
-	NextHref        string
-	Bare            bool
-	AssetVer        string
-	Stream          bool
-	Saved           bool
-	AIEnabled       bool
-	TranslateToggle bool
-	LoginError      string
-	LoginNext       string
-	FontSize        string
-	Notice          string
-	AIModel         string
-	AIError         string
-	Calm            bool   // sin contadores rojos, progreso ni carga infinita
-	Mode            string // calmado | completo
-	Regional        []string
-	HasRegional     bool
-	CategoryCounts  map[string]int
-	UnreadTotal     int
-	OnlyUnread      bool
-	UnreadHref      string
-	MoreHref        string
-	BackHref        string
+	Articles         []articleView
+	Pages            [][]articleView
+	Next             string
+	Article          *articleView
+	NextKey          string
+	Content          template.HTML
+	Categories       []categoryView
+	Category         string
+	CategorySlug     string
+	Mosaic           bool
+	ToggleHref       string
+	PrevHref         string
+	NextHref         string
+	Bare             bool
+	AssetVer         string
+	Stream           bool
+	Saved            bool
+	SavedTab         string
+	SavedDespuesHref string
+	SavedLeidosHref  string
+	SavedCountStr    string
+	ReadCountStr     string
+	AIEnabled        bool
+	TranslateToggle  bool
+	LoginError       string
+	LoginNext        string
+	FontSize         string
+	Notice           string
+	AIModel          string
+	AIError          string
+	Calm             bool   // sin contadores rojos, progreso ni carga infinita
+	Mode             string // calmado | completo
+	Regional         []string
+	HasRegional      bool
+	CategoryCounts   map[string]int
+	UnreadTotal      int
+	OnlyUnread       bool
+	UnreadHref       string
+	MoreHref         string
+	BackHref         string
 }
 
 // modeKey guarda el modo elegido en el contexto del request.

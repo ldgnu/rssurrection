@@ -1894,3 +1894,26 @@ body[data-modo="calmado"] .story-card:hover { transform: none; }
 }
 .set-check { display: flex; align-items: center; gap: .55rem; font-family: var(--sans); font-size: .9rem; }
 .set-check input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
+
+
+/* ================= Biblioteca: pestañas Para después / Leídos / No leídos ================= */
+.saved-tabs {
+  display: flex; gap: .35rem; padding: .35rem 1.1rem .15rem;
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.saved-tabs::-webkit-scrollbar { display: none; }
+.saved-tab {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: .35rem;
+  padding: .42rem .75rem; min-height: 36px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  color: var(--ink-soft); text-decoration: none;
+  font-family: var(--sans); font-size: .82rem; font-weight: 650;
+  white-space: nowrap;
+}
+.saved-tab.is-on { color: var(--bg); background: var(--ink); border-color: var(--ink); }
+.saved-count {
+  font-size: .7rem; font-weight: 800; font-variant-numeric: tabular-nums;
+  padding: .08rem .38rem; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent);
+}
+.saved-tab.is-on .saved-count { background: color-mix(in srgb, var(--bg) 22%, transparent); color: var(--bg); }

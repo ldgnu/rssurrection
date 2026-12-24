@@ -16,6 +16,7 @@ const (
 	StreamStarred
 	StreamFeed
 	StreamLabel
+	StreamRead
 )
 
 // Stream identifies a stream without exposing raw path building to callers.
@@ -29,6 +30,9 @@ func ReadingList() Stream { return Stream{kind: StreamReadingList} }
 
 // Starred is the favourites stream.
 func Starred() Stream { return Stream{kind: StreamStarred} }
+
+// Read is the stream of already-read items ("Leídos").
+func Read() Stream { return Stream{kind: StreamRead} }
 
 const (
 	maxFeedIDLen  = 20
@@ -63,6 +67,8 @@ func ParseStream(s string) (Stream, error) {
 		return ReadingList(), nil
 	case TagStarred:
 		return Starred(), nil
+	case TagRead:
+		return Read(), nil
 	}
 	if strings.HasPrefix(s, "feed/") {
 		return FeedStream(s)
@@ -78,6 +84,8 @@ func (s Stream) ID() string {
 	switch s.kind {
 	case StreamStarred:
 		return TagStarred
+	case StreamRead:
+		return TagRead
 	case StreamFeed:
 		return "feed/" + s.id
 	case StreamLabel:
@@ -101,6 +109,8 @@ func (s Stream) Path() string {
 	switch s.kind {
 	case StreamStarred:
 		return "user/-/state/com.google/starred"
+	case StreamRead:
+		return "user/-/state/com.google/read"
 	case StreamFeed:
 		return "feed/" + s.id
 	case StreamLabel:

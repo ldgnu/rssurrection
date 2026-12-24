@@ -19,6 +19,10 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    environment:
+      STATE_PATH: /data/state.json
+    volumes:
+      - ../data:/data
     security_opt:
       - no-new-privileges:true
     cap_drop:

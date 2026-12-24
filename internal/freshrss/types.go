@@ -153,6 +153,32 @@ func (it Item) Article() Article {
 	return a
 }
 
+// Item rebuilds the raw shape from a normalized Article (used when a list of
+// articles has to go back through the stream rendering pipeline, e.g. "Leídos").
+func (a Article) Item() Item {
+	id, err := FormatItemKey(a.Key)
+	if err != nil {
+		id = ""
+	}
+	cats := append([]string{}, a.Categories...)
+	if a.Read {
+		cats = append(cats, TagRead)
+	}
+	if a.Starred {
+		cats = append(cats, TagStarred)
+	}
+	return Item{
+		ID:         id,
+		Title:      a.Title,
+		Author:     a.Author,
+		Published:  Timestamp{Time: a.Published},
+		Origin:     Origin{StreamID: a.FeedID, Title: a.FeedTitle, HTMLURL: a.FeedHTMLURL},
+		Alternate:  []Link{{Href: a.Link}},
+		Content:    Summary{Content: a.ContentHTML},
+		Categories: cats,
+	}
+}
+
 func (it Item) published() time.Time {
 	if !it.Published.IsZero() {
 		return it.Published.Time

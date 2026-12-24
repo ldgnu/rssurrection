@@ -388,7 +388,12 @@ func (s *Server) handleSaved(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, http.StatusOK, "setup", s.baseData("Configuración pendiente", "home"))
 		return
 	}
-	s.renderFeed(w, r, freshrss.Starred(), "Guardados")
+	tab := r.URL.Query().Get("tab")
+	stream := freshrss.Starred()
+	if tab == "leidos" {
+		stream = freshrss.Read()
+	}
+	s.renderFeed(w, r, stream, "Guardados")
 }
 
 func (s *Server) handleCategory(w http.ResponseWriter, r *http.Request) {
@@ -445,6 +450,20 @@ func (s *Server) renderFeedAs(w http.ResponseWriter, r *http.Request, stream fre
 	data.Stream = true
 	data.Mosaic = isMosaic(r)
 	data.Saved = label == "Guardados"
+	if data.Saved {
+		data.SavedTab = "despues"
+		if r.URL.Query().Get("tab") == "leidos" {
+			data.SavedTab = "leidos"
+		}
+		data.SavedDespuesHref = "/guardados"
+		data.SavedLeidosHref = "/guardados?tab=leidos"
+		if data.Mosaic {
+			data.SavedDespuesHref = "/guardados?v=mosaic"
+			data.SavedLeidosHref = "/guardados?tab=leidos&v=mosaic"
+		}
+		data.SavedCountStr = s.streamCountLabel(r.Context(), freshrss.Starred())
+		data.ReadCountStr = readCountLabel()
+	}
 	data.AIEnabled = s.ai != nil
 	if label == "" {
 		data.Title = "Noticias"
@@ -462,12 +481,31 @@ func (s *Server) renderFeedAs(w http.ResponseWriter, r *http.Request, stream fre
 
 	onlyUnread := r.URL.Query().Get("unread") == "1"
 	data.OnlyUnread = onlyUnread
-	page, err := s.src.StreamContents(r.Context(), freshrss.StreamQuery{
-		Stream:       stream,
-		Count:        homePageSize,
-		Continuation: r.URL.Query().Get("c"),
-		OnlyUnread:   onlyUnread,
-	})
+	var page freshrss.StreamPage
+	var err error
+	if data.Saved && data.SavedTab == "leidos" {
+		// Las leídas salen del registro local: FreshRSS no permite listar el
+		// stream de lectura (400), así que pedimos los artículos por clave.
+		keys := readLogKeys()
+		if len(keys) > 0 {
+			var arts []freshrss.Article
+			arts, err = s.src.Items(r.Context(), keys)
+			if err == nil {
+				items := make([]freshrss.Item, 0, len(arts))
+				for _, a := range arts {
+					items = append(items, a.Item())
+				}
+				page = freshrss.StreamPage{Items: items}
+			}
+		}
+	} else {
+		page, err = s.src.StreamContents(r.Context(), freshrss.StreamQuery{
+			Stream:       stream,
+			Count:        homePageSize,
+			Continuation: r.URL.Query().Get("c"),
+			OnlyUnread:   onlyUnread,
+		})
+	}
 	if err != nil {
 		data.DiagErr = friendlyError(err)
 		data.DiagKind = freshrss.Kind(err)
@@ -536,14 +574,35 @@ func (s *Server) renderFeedAs(w http.ResponseWriter, r *http.Request, stream fre
 		data.MoreHref = base + "?" + more.Encode()
 	}
 	if data.Saved {
-		data.ToggleHref = "/guardados"
-		if !data.Mosaic {
-			data.ToggleHref = "/guardados?v=mosaic"
+		if data.SavedTab == "leidos" {
+			data.ToggleHref = "/guardados?tab=leidos"
+			if data.Mosaic {
+				data.ToggleHref = "/guardados?tab=leidos&v=mosaic"
+			}
+		} else {
+			data.ToggleHref = "/guardados"
+			if !data.Mosaic {
+				data.ToggleHref = "/guardados?v=mosaic"
+			}
 		}
 	} else {
 		data.ToggleHref = viewHref(label, categorySlug(label), !data.Mosaic)
 	}
 	s.render(w, r, http.StatusOK, tpl, data)
+}
+
+// streamCountLabel cuenta items de un stream (hasta 200) sin traer cuerpos.
+// Devuelve texto para el tab: "12" o "200+" si se topó con el tope.
+func (s *Server) streamCountLabel(ctx context.Context, st freshrss.Stream) string {
+	page, err := s.src.ItemIDs(ctx, freshrss.IDQuery{Stream: st, Count: 200})
+	if err != nil {
+		return ""
+	}
+	n := len(page.ItemRefs)
+	if n >= 200 {
+		return "200+"
+	}
+	return strconv.Itoa(n)
 }
 
 // compactCount keeps the dock badge short: 1240 reads "999+".
