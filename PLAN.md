@@ -41,6 +41,10 @@
   decodifica WebP. Las imágenes de `og:image` (a veces de 1 MB) también pasan
   por el resize. Medido: primera pantalla de 3.4 MB a ~79 KB.
 
+- **Etapa 12** — portadas sin recortes (`object-fit: contain` + fondo desenfocado `.story-fill`),
+  lector con **nota completa automática** (`fulltext.go`: si el feed trae <1400 chars baja el
+  artículo original y extrae los párrafos, con cache 30 min) y **memoria de posición** por
+  sección/pestaña en `sessionStorage` (`rssr-pos:<url>`), incluyendo el botón Volver del lector.
 - **Etapa 11** — inspirado en Flit: triage con deslizamientos (→ **para después**,
   ← **descartar**, con etiquetas al arrastrar y **Deshacer**), notas personales
   por tarjeta (pulsación larga), **palabras bloqueadas** para saltar títulos en

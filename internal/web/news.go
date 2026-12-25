@@ -956,11 +956,16 @@ func (s *Server) handleArticle(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	data.Content = template.HTML(htmlsafe.Fragment(body))
-	// Muchos feeds sólo traen el titular y dos líneas de resumen: el lector se
-	// queda sin nada que leer. Se guarda cuánto texto quedó para ofrecer el
-	// original en el cuerpo del artículo y no escondido en el menú.
 	v.TextLen = textLength(string(data.Content))
-	if strings.TrimSpace(a.ContentHTML) == "" {
+	// Muchos feeds mandan sólo un resumen. Si quedó corto, traemos la nota
+	// completa del sitio original y la mostramos acá mismo.
+	if v.TextLen < fullTextMinCurrent && (strings.HasPrefix(v.Link, "http://") || strings.HasPrefix(v.Link, "https://")) {
+		if full := fetchFullText(r.Context(), v.Link); textLength(full) > v.TextLen+fullTextMinExtra {
+			data.Content = template.HTML(full)
+			v.TextLen = textLength(full)
+		}
+	}
+	if strings.TrimSpace(a.ContentHTML) == "" && v.TextLen < 200 {
 		data.DiagErr = "FreshRSS no guardó contenido para este artículo. Abrí el original."
 	}
 	s.render(w, r, http.StatusOK, "article", data)

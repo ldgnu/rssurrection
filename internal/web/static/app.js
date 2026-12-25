@@ -1534,6 +1534,60 @@
     });
   });
 
+  /* ---------- memoria de posición por sección (volver del lector) ---------- */
+  safe('pos-mem', function () {
+    var path = location.pathname + location.search;
+    var isReader = path.indexOf('/a/') === 0;
+    // Guardar por pestaña: última URL de listado para el botón "Volver" del lector.
+    if (!isReader) {
+      try { sessionStorage.setItem('rssr-last-list', path); } catch (e) {}
+    } else {
+      try {
+        var last = sessionStorage.getItem('rssr-last-list');
+        if (last && last.indexOf('/a/') !== 0) {
+          var back = $('.desk-back');
+          if (back) back.setAttribute('href', last);
+          var readerBack = $('.reader-back');
+          if (readerBack) readerBack.setAttribute('href', last);
+        }
+      } catch (e) {}
+    }
+    var stream = $('#stream');
+    if (stream) {
+      var pkey = 'rssr-pos:' + path;
+      var saved = -1;
+      try { saved = parseInt(sessionStorage.getItem(pkey) || '-1', 10); } catch (e) {}
+      if (saved > 0 && stream.clientHeight) {
+        requestAnimationFrame(function () {
+          stream.scrollTop = saved * stream.clientHeight;
+        });
+      }
+      var stTimer = 0;
+      stream.addEventListener('scroll', function () {
+        window.clearTimeout(stTimer);
+        stTimer = window.setTimeout(function () {
+          if (!stream.clientHeight) return;
+          var idx = Math.round(stream.scrollTop / stream.clientHeight);
+          try { sessionStorage.setItem(pkey, String(idx)); } catch (e) {}
+        }, 120);
+      }, { passive: true });
+    } else {
+      var wkey = 'rssr-pos:' + path;
+      var wy = 0;
+      try { wy = parseInt(sessionStorage.getItem(wkey) || '0', 10); } catch (e) {}
+      if (wy > 10) {
+        window.setTimeout(function () { window.scrollTo(0, wy); }, 60);
+      }
+      var wTimer = 0;
+      window.addEventListener('scroll', function () {
+        window.clearTimeout(wTimer);
+        wTimer = window.setTimeout(function () {
+          try { sessionStorage.setItem(wkey, String(Math.round(window.scrollY))); } catch (e) {}
+        }, 120);
+      }, { passive: true });
+    }
+  });
+
   safe('service-worker', function () {
     if (!('serviceWorker' in navigator)) return;
     // Limpieza: si quedó un SW de versiones anteriores, lo desregistramos.
