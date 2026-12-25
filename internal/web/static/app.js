@@ -221,21 +221,39 @@
     });
   });
 
-  /* ---------- tema ---------- */
+  /* ---------- tema (persistente en el servidor) ---------- */
   safe('theme', function () {
     var btns = Array.prototype.slice.call(document.querySelectorAll('[data-theme-set]'));
-    function apply(name) {
-      document.documentElement.setAttribute('data-theme', name);
+    var serverTheme = document.documentElement.getAttribute('data-theme') || 'auto';
+    var saved = 'auto';
+    try { saved = localStorage.getItem('rssr-theme') || 'auto'; } catch (e) {}
+    function save(name) {
       try { localStorage.setItem('rssr-theme', name); } catch (e) {}
+      fetch('/api/theme', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ theme: name })
+      }).catch(function () {});
+    }
+    function apply(name, persist) {
+      document.documentElement.setAttribute('data-theme', name);
+      // color de la barra de estado (iOS) según el tema
+      var colors = { light: '#faf5ec', sepia: '#f0e6d2', contrast: '#000000', nord: '#2e3440', solarized: '#fdf6e3', gruvbox: '#282828' };
+      var mc = document.querySelector('meta[name="theme-color"]');
+      if (mc && colors[name]) mc.setAttribute('content', colors[name]);
       btns.forEach(function (b) {
         b.setAttribute('aria-pressed', b.getAttribute('data-theme-set') === name ? 'true' : 'false');
       });
+      if (persist) save(name);
     }
-    var current = 'auto';
-    try { current = localStorage.getItem('rssr-theme') || 'auto'; } catch (e) {}
-    if (btns.length) apply(current);
+    // Migración: si el servidor está en "auto" pero había un tema elegido antes en este dispositivo, se sube.
+    if (serverTheme === 'auto' && saved && saved !== 'auto') {
+      apply(saved, true);
+    } else {
+      apply(serverTheme, false);
+      if (saved !== serverTheme) { try { localStorage.setItem('rssr-theme', serverTheme); } catch (e) {} }
+    }
     btns.forEach(function (b) {
-      b.addEventListener('click', function () { apply(b.getAttribute('data-theme-set')); });
+      b.addEventListener('click', function () { apply(b.getAttribute('data-theme-set'), true); });
     });
   });
 

@@ -772,6 +772,10 @@ html[data-theme="gruvbox"] {
   --bg: #282828; --chrome: #32302f; --ink: #ebdbb2; --ink-soft: #bdae93;
   --line: #504945; --accent: #d79921; --accent-soft: #a89984;
 }
+/* Para que los controles/scrollbars del navegador no sigan al sistema cuando
+   hay un tema fijo elegido. */
+html[data-theme="light"], html[data-theme="sepia"], html[data-theme="solarized"] { color-scheme: light; }
+html[data-theme="contrast"], html[data-theme="nord"], html[data-theme="gruvbox"] { color-scheme: dark; }
 /* El velo sobre las fotos y la separación del bloque de IA son iguales en
    todos los temas: si cambian, la noticia cambia de aspecto. */
 html[data-theme="contrast"] .ai-box { border-left: 4px solid #fff; background: #0d0d0d; }

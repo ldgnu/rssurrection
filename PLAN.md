@@ -41,6 +41,9 @@
   decodifica WebP. Las imágenes de `og:image` (a veces de 1 MB) también pasan
   por el resize. Medido: primera pantalla de 3.4 MB a ~79 KB.
 
+- **Etapa 13** — tema persistente en el servidor (`/api/theme`, guardado en `STATE_PATH` junto al
+  read-log): queda fijo en todos los dispositivos y al abrir, sin seguir al sistema; `data-theme`
+  y `theme-color` salen del HTML; `color-scheme` explícito por tema.
 - **Etapa 12** — portadas sin recortes (`object-fit: contain` + fondo desenfocado `.story-fill`),
   lector con **nota completa automática** (`fulltext.go`: si el feed trae <1400 chars baja el
   artículo original y extrae los párrafos, con cache 30 min) y **memoria de posición** por

@@ -186,6 +186,7 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	mux.HandleFunc("POST /api/summary", s.handleSummary)
 	mux.HandleFunc("POST /api/ask", s.handleAsk)
 	mux.HandleFunc("POST /api/modo", s.handleMode)
+	mux.HandleFunc("POST /api/theme", s.handleTheme)
 	mux.HandleFunc("POST /api/translate", s.handleTranslate)
 	mux.HandleFunc("POST /api/star", s.handleStar)
 	mux.HandleFunc("POST /api/read", s.handleRead)
@@ -288,6 +289,8 @@ type pageData struct {
 	SavedLeidosHref  string
 	SavedCountStr    string
 	ReadCountStr     string
+	Theme            string
+	ThemeColor       string
 	AIEnabled        bool
 	TranslateToggle  bool
 	LoginError       string
@@ -341,10 +344,13 @@ func modeOf(r *http.Request) string {
 }
 
 func (s *Server) baseData(title, nav string) pageData {
+	theme := themeState()
 	return pageData{
 		Calm:       s.cfg.Mode != "completo", // se ajusta en modeFor
 		Title:      title,
 		Nav:        nav,
+		Theme:      theme,
+		ThemeColor: themeColorFor(theme),
 		Version:    buildinfo.Version,
 		Configured: s.cfg.FreshRSS.Configured(),
 		AssetVer:   s.assetVer,
