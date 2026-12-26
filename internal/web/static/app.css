@@ -573,7 +573,8 @@ body.is-stream .story-card:first-child .story-content { padding-bottom: calc(3.6
 
 /* ================= Una sola hoja de opciones, dedos grandes ================= */
 .fab { width: 56px; height: 56px; }
-.sheet { max-height: 82dvh; overflow-y: auto; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+.sheet { max-height: 70dvh; overflow-y: auto; padding-top: .65rem; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+@media (max-width: 30rem) { .sheet { max-height: 66dvh; } }
 .sheet-item { min-height: 56px; font-size: 1rem; gap: .85rem; padding: .5rem .75rem; }
 .sheet-item svg { width: 20px; height: 20px; }
 .sheet-item.is-active { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); font-weight: 600; }

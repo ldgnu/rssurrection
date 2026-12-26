@@ -815,6 +815,35 @@
       if (stream.scrollTop + stream.clientHeight * 2.5 >= stream.scrollHeight) loadMore();
     }, { passive: true });
 
+    // Al scrollear para abajo, las notas que van quedando atrás se marcan
+    // como leídas (sin tocar las guardadas). En el primer asentamiento sólo
+    // se toma la posición de base para no marcar nada al restaurar.
+    var autoReadLast = -1, autoReadTimer = 0;
+    stream.addEventListener('scroll', function () {
+      if (!fullView()) return;
+      window.clearTimeout(autoReadTimer);
+      autoReadTimer = window.setTimeout(function () {
+        var cur = current();
+        if (autoReadLast < 0) { autoReadLast = cur; return; }
+        if (cur > autoReadLast) {
+          var list = cards();
+          for (var i = autoReadLast; i < cur && i < list.length; i++) {
+            var c = list[i];
+            if (!c || c.classList.contains('is-read') || c.classList.contains('is-starred')) continue;
+            var lk = c.querySelector('.story-link');
+            var key = lk && lk.getAttribute('data-key');
+            if (!key) continue;
+            c.classList.add('is-read');
+            fetch('/api/read', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ key: key, read: true })
+            }).catch(function () {});
+          }
+        }
+        autoReadLast = cur;
+      }, 380);
+    }, { passive: true });
+
     // swipe horizontal: en la vista de una por pantalla pasa de nota;
     // en el resto (o desde el borde izquierdo) abre el menú.
     // Touch events y no pointer: en iOS el navegador cancela el pointer stream

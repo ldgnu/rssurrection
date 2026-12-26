@@ -56,6 +56,41 @@
 </a>
 {{end}}
 
+{{template "bottomnav" .}}
+{{else}}
+{{if .Saved}}
+<header class="feed-top">
+  <div class="feed-head">
+    <h1 class="feed-kicker">{{if eq .SavedTab "leidos"}}Leídos{{else}}Guardados{{end}}</h1>
+  </div>
+  <nav class="saved-tabs" aria-label="Biblioteca">
+    <a class="saved-tab{{if ne .SavedTab "leidos"}} is-on{{end}}" href="{{.SavedDespuesHref}}">Para después{{if .SavedCountStr}} <span class="saved-count">{{.SavedCountStr}}</span>{{end}}</a>
+    <a class="saved-tab{{if eq .SavedTab "leidos"}} is-on{{end}}" href="{{.SavedLeidosHref}}">Leídos{{if .ReadCountStr}} <span class="saved-count">{{.ReadCountStr}}</span>{{end}}</a>
+    <a class="saved-tab" href="/?unread=1{{if .Mosaic}}&v=mosaic{{end}}">No leídos</a>
+  </nav>
+</header>
+{{end}}
+{{if not .DiagErr}}
+<section class="empty">
+  {{if .Saved}}
+  {{if eq .SavedTab "leidos"}}
+  <h2>Todavía no leíste nada</h2>
+  <p>Las notas que descartes o marques como leídas aparecen acá.</p>
+  {{else}}
+  <h2>Todavía no guardaste nada</h2>
+  <p>El corazón de cada noticia la guarda acá.</p>
+  {{end}}
+  {{else}}
+  <h2>Sin artículos</h2>
+  <p>FreshRSS respondió bien pero no devolvió artículos para esta selección.</p>
+  {{end}}
+</section>
+{{end}}
+{{template "bottomnav" .}}
+{{end}}
+{{end}}
+
+{{define "bottomnav"}}
 <nav class="tabbar" aria-label="Principal">
   <a class="tab{{if and (eq .Nav "home") (not .Saved)}} is-on{{end}}" href="/">
     <span class="tab-ico">
@@ -138,34 +173,4 @@
   <a class="drawer-item cat-order{{if eq .Label $.Category}} is-active{{end}}" data-cat="{{.Slug}}" href="/c/{{.Slug}}{{if $.Mosaic}}?v=mosaic{{end}}">{{.Label}}</a>
   {{end}}
 </nav>
-{{else}}
-{{if .Saved}}
-<header class="feed-top">
-  <div class="feed-head">
-    <h1 class="feed-kicker">{{if eq .SavedTab "leidos"}}Leídos{{else}}Guardados{{end}}</h1>
-  </div>
-  <nav class="saved-tabs" aria-label="Biblioteca">
-    <a class="saved-tab{{if ne .SavedTab "leidos"}} is-on{{end}}" href="{{.SavedDespuesHref}}">Para después{{if .SavedCountStr}} <span class="saved-count">{{.SavedCountStr}}</span>{{end}}</a>
-    <a class="saved-tab{{if eq .SavedTab "leidos"}} is-on{{end}}" href="{{.SavedLeidosHref}}">Leídos{{if .ReadCountStr}} <span class="saved-count">{{.ReadCountStr}}</span>{{end}}</a>
-    <a class="saved-tab" href="/?unread=1{{if .Mosaic}}&v=mosaic{{end}}">No leídos</a>
-  </nav>
-</header>
-{{end}}
-{{if not .DiagErr}}
-<section class="empty">
-  {{if .Saved}}
-  {{if eq .SavedTab "leidos"}}
-  <h2>Todavía no leíste nada</h2>
-  <p>Las notas que descartes o marques como leídas aparecen acá.</p>
-  {{else}}
-  <h2>Todavía no guardaste nada</h2>
-  <p>El corazón de cada noticia la guarda acá.</p>
-  {{end}}
-  {{else}}
-  <h2>Sin artículos</h2>
-  <p>FreshRSS respondió bien pero no devolvió artículos para esta selección.</p>
-  {{end}}
-</section>
-{{end}}
-{{end}}
 {{end}}
