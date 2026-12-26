@@ -110,9 +110,9 @@ body.is-stream main#main { flex: 1 1 auto; min-height: 0; overflow: hidden; }
 .story-link { position: absolute; inset: 0; display: block; color: var(--news-ink); }
 .story-img {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  /* La portada entra completa: nada de recortes agresivos. El fondo
-     desenfocado (.story-fill, la misma foto) rellena lo que sobra. */
-  object-fit: contain; display: block;
+  /* A lo Flipboard: la foto llena toda la tarjeta de borde a borde.
+     El texto va encima con el degradado del scrim. */
+  object-fit: cover; display: block;
   object-position: center;
 }
 /* Relleno para fotos chicas: la misma imagen desenfocada detrás, así no se
