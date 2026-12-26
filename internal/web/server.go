@@ -32,6 +32,7 @@ var assets embed.FS
 
 const (
 	diagTTL      = 30 * time.Second
+	diagStaleTTL = 15 * time.Minute
 	contentType  = "text/html; charset=utf-8"
 	maxPageBytes = 4 << 20
 )
@@ -103,6 +104,9 @@ type Server struct {
 func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, aiClient *ai.Client, rf *regional.Fetcher) (*Server, error) {
 	if log == nil {
 		log = slog.Default()
+	}
+	if src != nil {
+		src = newCachedSource(src)
 	}
 	s := &Server{cfg: cfg, log: log, src: src, media: mp, ai: aiClient, regional: rf,
 		summaries:    make(map[string]summaryEntry),
@@ -425,10 +429,33 @@ func (s *Server) cachedDiag(ctx context.Context, force bool) (freshrss.Diag, err
 		return freshrss.Diag{}, errors.New("FreshRSS no está configurado")
 	}
 	s.diagMu.Lock()
-	if !force && s.diagSet && time.Since(s.diagAt) < diagTTL {
-		d, err := s.diagVal, s.diagErr
-		s.diagMu.Unlock()
-		return d, err
+	if !force && s.diagSet {
+		age := time.Since(s.diagAt)
+		if age < diagTTL {
+			d, err := s.diagVal, s.diagErr
+			s.diagMu.Unlock()
+			return d, err
+		}
+		// Stale-while-revalidate: el diagnóstico es sólo informativo; no
+		// bloquea la portada. Se sirve el último valor y se refresca atrás.
+		if age < diagStaleTTL {
+			d, err := s.diagVal, s.diagErr
+			if s.diagBusy == nil {
+				s.diagBusy = make(chan struct{})
+				go func() {
+					nd, nerr := s.src.Diag(context.Background())
+					s.diagMu.Lock()
+					s.diagVal, s.diagErr, s.diagAt, s.diagSet = nd, nerr, time.Now(), true
+					if s.diagBusy != nil {
+						close(s.diagBusy)
+						s.diagBusy = nil
+					}
+					s.diagMu.Unlock()
+				}()
+			}
+			s.diagMu.Unlock()
+			return d, err
+		}
 	}
 	if s.diagBusy != nil {
 		wait := s.diagBusy

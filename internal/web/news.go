@@ -470,42 +470,58 @@ func (s *Server) renderFeedAs(w http.ResponseWriter, r *http.Request, stream fre
 	}
 	data.Category = label
 	data.CategorySlug = categorySlug(label)
-	data.Categories = s.categories(r.Context())
-	data.HasRegional = s.regional != nil && s.regional.Configured()
 	data.TranslateToggle = label == "Regional" && s.ai != nil
-	data.PrevHref, data.NextHref = categoryNeighbours(data.Categories, label)
-
-	if d, err := s.cachedDiag(r.Context(), false); err == nil {
-		data.Diag, data.HasDiag = d, true
-	}
 
 	onlyUnread := r.URL.Query().Get("unread") == "1"
 	data.OnlyUnread = onlyUnread
-	var page freshrss.StreamPage
-	var err error
-	if data.Saved && data.SavedTab == "leidos" {
-		// Las leídas salen del registro local: FreshRSS no permite listar el
-		// stream de lectura (400), así que pedimos los artículos por clave.
-		keys := readLogKeys()
-		if len(keys) > 0 {
-			var arts []freshrss.Article
-			arts, err = s.src.Items(r.Context(), keys)
-			if err == nil {
-				items := make([]freshrss.Item, 0, len(arts))
-				for _, a := range arts {
-					items = append(items, a.Item())
-				}
-				page = freshrss.StreamPage{Items: items}
-			}
-		}
-	} else {
-		page, err = s.src.StreamContents(r.Context(), freshrss.StreamQuery{
-			Stream:       stream,
-			Count:        homePageSize,
-			Continuation: r.URL.Query().Get("c"),
-			OnlyUnread:   onlyUnread,
-		})
+	// La descarga del stream (la llamada más lenta a FreshRSS) va en paralelo
+	// con secciones, diagnóstico y contadores; con caché caliente todo sale de
+	// memoria en milisegundos.
+	type feedFetch struct {
+		page freshrss.StreamPage
+		err  error
 	}
+	pageCh := make(chan feedFetch, 1)
+	savedLeidos := data.Saved && data.SavedTab == "leidos"
+	cont := r.URL.Query().Get("c")
+	reqCtx := r.Context()
+	go func() {
+		var page freshrss.StreamPage
+		var err error
+		if savedLeidos {
+			keys := readLogKeys()
+			if len(keys) > 0 {
+				var arts []freshrss.Article
+				arts, err = s.src.Items(reqCtx, keys)
+				if err == nil {
+					items := make([]freshrss.Item, 0, len(arts))
+					for _, a := range arts {
+						items = append(items, a.Item())
+					}
+					page = freshrss.StreamPage{Items: items}
+				}
+			}
+		} else {
+			page, err = s.src.StreamContents(reqCtx, freshrss.StreamQuery{
+				Stream:       stream,
+				Count:        homePageSize,
+				Continuation: cont,
+				OnlyUnread:   onlyUnread,
+			})
+		}
+		pageCh <- feedFetch{page: page, err: err}
+	}()
+
+	if d, derr := s.cachedDiag(reqCtx, false); derr == nil {
+		data.Diag, data.HasDiag = d, true
+	}
+	data.Categories = s.categories(reqCtx)
+	data.HasRegional = s.regional != nil && s.regional.Configured()
+	data.PrevHref, data.NextHref = categoryNeighbours(data.Categories, label)
+	data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(reqCtx)
+
+	res := <-pageCh
+	page, err := res.page, res.err
 	if err != nil {
 		data.DiagErr = friendlyError(err)
 		data.DiagKind = freshrss.Kind(err)
