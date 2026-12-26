@@ -818,13 +818,16 @@
     // Al scrollear para abajo, las notas que van quedando atrás se marcan
     // como leídas (sin tocar las guardadas). En el primer asentamiento sólo
     // se toma la posición de base para no marcar nada al restaurar.
-    var autoReadLast = -1, autoReadTimer = 0;
+    var autoReadLast = 0, autoReadTimer = 0, autoReadReady = false;
+    // Espera a que termine la restauración de posición y recién ahí toma la
+    // tarjeta actual como base; si no, el primer scroll no marcaría nada.
+    window.setTimeout(function () { autoReadLast = current(); autoReadReady = true; }, 600);
     stream.addEventListener('scroll', function () {
       if (!fullView()) return;
       window.clearTimeout(autoReadTimer);
       autoReadTimer = window.setTimeout(function () {
+        if (!autoReadReady) return;
         var cur = current();
-        if (autoReadLast < 0) { autoReadLast = cur; return; }
         if (cur > autoReadLast) {
           var list = cards();
           for (var i = autoReadLast; i < cur && i < list.length; i++) {
