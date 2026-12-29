@@ -193,6 +193,163 @@
     copyText(data.url);
   }
 
+  /* ---------- cita como imagen (canvas, estilo Flit) ---------- */
+  var lastQuoteSelection = '';
+
+  function cutText(s, n) {
+    s = String(s || '').replace(/\s+/g, ' ').trim();
+    return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s;
+  }
+
+  function hostOf(url) {
+    try { return new URL(url, location.href).hostname.replace(/^www\./, ''); } catch (e) { return ''; }
+  }
+
+  function wrapCanvasLines(g, text, maxWidth) {
+    var words = String(text || '').split(/\s+/).filter(Boolean);
+    var lines = [], line = '';
+    for (var i = 0; i < words.length; i++) {
+      var probe = line ? line + ' ' + words[i] : words[i];
+      if (line && g.measureText(probe).width > maxWidth) { lines.push(line); line = words[i]; }
+      else line = probe;
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  // recordar la última selección: en iOS tocar el botón colapsa el texto
+  function rememberQuoteSelection() {
+    var s = '';
+    try {
+      var sel = window.getSelection();
+      if (sel && !sel.isCollapsed) s = String(sel).trim();
+    } catch (e) {}
+    if (s.length >= 12) lastQuoteSelection = s;
+  }
+
+  function currentQuote() {
+    var s = '';
+    try {
+      var sel = window.getSelection();
+      if (sel && !sel.isCollapsed) s = String(sel).trim();
+    } catch (e) {}
+    return cutText(s || lastQuoteSelection, 260);
+  }
+
+  // shareQuoteImage dibuja una tarjeta 1080x1080 con la cita, la fuente, la
+  // fecha y la marca, y la comparte (AirDrop/WhatsApp) o la descarga.
+  function shareQuoteImage(opts) {
+    opts = opts || {};
+    var quote = cutText(opts.quote || opts.title || '', 260);
+    if (!quote) { toast('No hay texto para compartir'); return; }
+    var W = 1080, H = 1080;
+    var canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    var g = canvas.getContext('2d');
+    if (!g) { toast('No se pudo generar la imagen'); return; }
+    var ink = '#f5ede2', soft = '#b9a794', accent = '#e28a68';
+    var serif = 'Georgia, "Times New Roman", serif';
+    var sans = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+
+    // fondo oscuro + halo accent
+    g.fillStyle = '#17130f';
+    g.fillRect(0, 0, W, H);
+    var grad = g.createRadialGradient(W * 0.88, H * 0.06, 20, W * 0.88, H * 0.06, W * 1.05);
+    grad.addColorStop(0, 'rgba(226,138,104,.24)');
+    grad.addColorStop(1, 'rgba(226,138,104,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = accent;
+    g.fillRect(0, 0, W, 10);
+
+    var pad = 96;
+
+    // marca
+    g.fillStyle = accent;
+    g.beginPath();
+    g.arc(pad + 13, pad + 6, 13, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = ink;
+    g.font = '600 40px ' + serif;
+    g.textBaseline = 'middle';
+    g.fillText('RSSurrection', pad + 42, pad + 8);
+
+    // cita: tamaño adaptativo (baja hasta entrar en 8 líneas / 640 px)
+    var maxW = W - pad * 2;
+    var sizes = [74, 66, 58, 52, 46, 40, 36];
+    var size = 36, lines = [], lh = 0, blockH = 0;
+    for (var i = 0; i < sizes.length; i++) {
+      size = sizes[i];
+      g.font = 'italic ' + size + 'px ' + serif;
+      lines = wrapCanvasLines(g, '“' + quote + '”', maxW);
+      lh = Math.round(size * 1.34);
+      blockH = lines.length * lh;
+      if (lines.length <= 8 && blockH <= 640) break;
+    }
+    if (lines.length > 8) {
+      lines = lines.slice(0, 8);
+      lines[7] = cutText(lines[7] + ' …', 60);
+      blockH = lines.length * lh;
+    }
+    var areaTop = 200, areaBottom = 840;
+    var top = areaTop + Math.max(0, (areaBottom - areaTop - blockH) / 2);
+    g.font = 'italic ' + size + 'px ' + serif;
+    g.fillStyle = ink;
+    for (var k = 0; k < lines.length; k++) g.fillText(lines[k], pad, top + k * lh + lh / 2);
+
+    // pie: fuente, fecha y dominio
+    var fy = H - 200;
+    g.strokeStyle = 'rgba(245,237,226,.22)';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(pad, fy);
+    g.lineTo(W - pad, fy);
+    g.stroke();
+    var source = cutText(opts.source || hostOf(opts.url || ''), 40);
+    g.font = '600 32px ' + sans;
+    g.fillStyle = accent;
+    g.fillText(source, pad, fy + 56);
+    g.font = '400 28px ' + sans;
+    g.fillStyle = soft;
+    g.fillText(cutText(opts.date || '', 44), pad, fy + 108);
+    g.textAlign = 'right';
+    g.font = '400 26px ' + sans;
+    g.fillText(opts.site || 'rss.solisjavier.com.ar', W - pad, fy + 56);
+    g.textAlign = 'left';
+
+    canvas.toBlob(function (blob) {
+      if (!blob) { toast('No se pudo generar la imagen'); return; }
+      var name = 'rssurrection-cita-' + Date.now() + '.png';
+      var file = null;
+      try { file = new File([blob], name, { type: 'image/png' }); } catch (e) {}
+      var canShareFiles = false;
+      try { canShareFiles = !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) {}
+      if (canShareFiles) {
+        navigator.share({ files: [file], title: opts.title || 'RSSurrection', text: opts.title || '' })
+          .catch(function () {});
+        return;
+      }
+      try {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+        toast('Imagen de la cita descargada');
+      } catch (e) {
+        toast('No se pudo compartir la imagen');
+      }
+    }, 'image/png');
+  }
+
+  safe('quote-card', function () {
+    document.addEventListener('selectionchange', rememberQuoteSelection);
+  });
+
   /* ---------- hoja de opciones (portada y lector) ---------- */
   safe('sheet', function () {
     var sheet = $('#sheet');
@@ -223,7 +380,9 @@
     var key = sheet.getAttribute('data-key');
     var meta = {
       title: sheet.getAttribute('data-title') || document.title,
-      link: sheet.getAttribute('data-link') || location.href
+      link: sheet.getAttribute('data-link') || location.href,
+      feed: sheet.getAttribute('data-feed') || '',
+      date: sheet.getAttribute('data-when') || ''
     };
     function setFlag(name, on) {
       sheet.setAttribute('data-' + name, on ? '1' : '0');
@@ -242,6 +401,17 @@
 
       if (action === 'close') { close(); return; }
       if (action === 'share') { shareData({ title: meta.title, url: meta.link }); close(); return; }
+      if (action === 'quote') {
+        shareQuoteImage({
+          quote: currentQuote() || meta.title,
+          title: meta.title,
+          source: meta.feed,
+          date: meta.date,
+          url: meta.link
+        });
+        close();
+        return;
+      }
       if (action === 'copy') { copyText(meta.link); close(); return; }
 
       if (action === 'star' && key) {
@@ -1210,6 +1380,7 @@
         '<p class="mini-title"></p>' +
         '<div class="mini-summary" hidden><p class="mini-summary-text"></p></div>' +
         '<button class="mini-item" type="button" data-mini="summarize">Resumen IA</button>' +
+        '<button class="mini-item" type="button" data-mini="quote">Compartir cita como imagen</button>' +
         '<button class="mini-item" type="button" data-mini="star"></button>' +
         '<button class="mini-item" type="button" data-mini="read"></button>' +
         '<button class="mini-item" type="button" data-mini="note">Agregar nota</button>' +
@@ -1228,6 +1399,19 @@
         if (action === 'open') { location.href = activo.link.getAttribute('href'); return; }
         if (action === 'note') { nota(activo); cerrar(); return; }
         if (action === 'summarize') { resumenIA(activo); return; }
+        if (action === 'quote') {
+          var feedEl = activo.card.querySelector('.story-feed');
+          var timeEl = activo.card.querySelector('.story-time');
+          shareQuoteImage({
+            quote: activo.link.getAttribute('data-title') || '',
+            title: activo.link.getAttribute('data-title') || '',
+            source: feedEl ? feedEl.textContent : '',
+            date: timeEl ? timeEl.textContent : '',
+            url: activo.link.getAttribute('href') || ''
+          });
+          cerrar();
+          return;
+        }
         accion(activo, action);
         cerrar();
       });

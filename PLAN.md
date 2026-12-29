@@ -88,6 +88,18 @@
   resumen/pregunta con 422 para que Cloudflare no tape el mensaje. Pruebas en
   `summary_test.go`.
 
+- **Etapa 18** — "Compartir cita como imagen": botón en el lector y en el
+  mini-sheet de la tarjeta que dibuja en `<canvas>` una tarjeta PNG 1080×1080
+  con la marca RSSurrection, la cita (texto seleccionado en el lector, si hay;
+  si no, el título), la fuente y la fecha. Tamaño de letra adaptativo (74→36 px,
+  hasta 8 líneas) y recorte con elipsis a 260 caracteres. Comparte el archivo por
+  `navigator.share({files})` (AirDrop/WhatsApp en iOS) y, si el navegador no
+  soporta archivos, lo descarga. En el lector la selección se recuerda en
+  `selectionchange` porque en iOS tocar el botón colapsa el texto. Verificado
+  con Playwright sobre el `app.js` real (ambos caminos: hoja del lector y
+  mini-sheet): PNG `image/png` 1080×1080, ~1 MB, 130–210 ms, sin errores de
+  página.
+
 ## Pendiente
 
 - Autenticación propia (cookie `HttpOnly`, `SameSite`, CSRF) antes de exponer
