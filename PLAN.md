@@ -79,6 +79,15 @@
   con los resultados como portada. Input `font-size: 1rem` para que iOS no
   haga zoom al enfocar. Pruebas en `search_test.go`.
 
+- **Etapa 17** — "Resumen IA" de un toque desde la tarjeta: botón en el
+  mini-sheet de pulsación larga que llama a `/api/summary` con estado de carga
+  y muestra el resumen en el mismo sheet; caché por key en `localStorage`
+  (`rssr-summary:<key>`, TTL 7 días) que el lector reutiliza al abrir la nota
+  sin esperar a la IA. Nota demasiado corta devuelve 422 con mensaje claro
+  (`ai.ErrTooShort`) y no ensucia el estado de error del proveedor; errores de
+  resumen/pregunta con 422 para que Cloudflare no tape el mensaje. Pruebas en
+  `summary_test.go`.
+
 ## Pendiente
 
 - Autenticación propia (cookie `HttpOnly`, `SameSite`, CSRF) antes de exponer
