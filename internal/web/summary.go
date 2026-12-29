@@ -146,7 +146,9 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 		if !errors.Is(err, ai.ErrTooShort) {
 			s.setAIError(err)
 		}
-		writeJSON(w, http.StatusBadGateway, map[string]any{
+		// 422 y no 502: Cloudflare reemplaza el cuerpo de los 502 por su
+		// propia página, así que el mensaje para la persona nunca llegaba.
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
 			"error":   "cannot summarize",
 			"message": summaryErrMessage(err),
 		})
@@ -242,7 +244,7 @@ func (s *Server) handleAsk(w http.ResponseWriter, r *http.Request) {
 		if errors.As(err, &st) {
 			msg = st.Reason()
 		}
-		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "cannot answer", "message": msg})
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": "cannot answer", "message": msg})
 		return
 	}
 	s.setAIError(nil)
