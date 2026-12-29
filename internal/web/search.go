@@ -49,18 +49,28 @@ type searchEntry struct {
 
 type searchIndex struct {
 	mu          sync.Mutex
+	path        string
 	entries     []searchEntry
 	keys        map[string]bool
 	ready       bool
+	complete    bool // recorrió el reading-list entero al menos una vez
+	cont        string
 	busy        bool
 	refreshedAt time.Time
 	done        chan struct{}
 }
 
 type searchIndexFile struct {
-	SavedAt time.Time     `json:"savedAt"`
-	Entries []searchEntry `json:"entries"`
+	SavedAt  time.Time     `json:"savedAt"`
+	Entries  []searchEntry `json:"entries"`
+	Cont     string        `json:"cont,omitempty"`
+	Complete bool          `json:"complete,omitempty"`
 }
+
+// searchWait es cuánto espera un request a que termine el refresco antes de
+// responder con lo que ya hay en el índice (la primera pasada completa puede
+// tardar decenas de segundos contra FreshRSS).
+const searchWait = 2 * time.Second
 
 // searchIndexPath vive al lado del STATE_PATH (mismo volumen /data).
 var searchIndexPath = func() string {
@@ -68,13 +78,13 @@ var searchIndexPath = func() string {
 }
 
 func newSearchIndex() *searchIndex {
-	idx := &searchIndex{keys: make(map[string]bool)}
+	idx := &searchIndex{path: searchIndexPath(), keys: make(map[string]bool)}
 	idx.load()
 	return idx
 }
 
 func (idx *searchIndex) load() {
-	b, err := os.ReadFile(searchIndexPath())
+	b, err := os.ReadFile(idx.path)
 	if err != nil {
 		return
 	}
@@ -94,6 +104,8 @@ func (idx *searchIndex) load() {
 	idx.entries = f.Entries
 	idx.keys = keys
 	idx.ready = true
+	idx.complete = f.Complete
+	idx.cont = f.Cont
 	idx.refreshedAt = f.SavedAt
 }
 
@@ -150,12 +162,15 @@ func (idx *searchIndex) snapshot() []searchEntry {
 	return idx.entries
 }
 
-func (s *Server) saveSearchIndex(entries []searchEntry, savedAt time.Time) {
-	b, err := json.Marshal(searchIndexFile{SavedAt: savedAt, Entries: entries})
+func (s *Server) saveSearchIndex(entries []searchEntry, savedAt time.Time, cont string, complete bool) {
+	b, err := json.Marshal(searchIndexFile{SavedAt: savedAt, Entries: entries, Cont: cont, Complete: complete})
 	if err != nil {
 		return
 	}
-	p := searchIndexPath()
+	if s.search == nil || s.search.path == "" {
+		return
+	}
+	p := s.search.path
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return
 	}
@@ -166,9 +181,10 @@ func (s *Server) saveSearchIndex(entries []searchEntry, savedAt time.Time) {
 	_ = os.Rename(tmp, p)
 }
 
-// buildSearchIndex recorre el reading-list de FreshRSS. Si ya había índice
-// (full=false) corta apenas encuentra una nota conocida; si es la primera vez
-// recorre hasta el tope de páginas para tener "todas las notas".
+// buildSearchIndex recorre el reading-list de FreshRSS. Si el índice ya está
+// completo (complete=true) corta apenas encuentra una nota conocida (refresh
+// incremental, 1 página); si todavía no terminó la primera pasada, retoma
+// desde el cursor guardado y sigue hasta el final.
 func (s *Server) buildSearchIndex(ctx context.Context, full bool) {
 	idx := s.search
 	if idx == nil {
@@ -190,13 +206,17 @@ func (s *Server) buildSearchIndex(ctx context.Context, full bool) {
 		known[k] = true
 	}
 	existing := idx.entries
+	cont := idx.cont
+	complete := idx.complete
 	idx.mu.Unlock()
 
 	hadEntries := len(existing) > 0
-	collectAll := full || !hadEntries
+	collectAll := full || !complete || !hadEntries
 	fresh := make([]searchEntry, 0, 64)
 	seen := make(map[string]bool)
-	cont := ""
+	restarted := false
+	done := false // recorrió hasta el final del reading-list
+
 	for page := 0; page < searchMaxPages; page++ {
 		if ctx.Err() != nil {
 			break
@@ -207,10 +227,17 @@ func (s *Server) buildSearchIndex(ctx context.Context, full bool) {
 			Continuation: cont,
 		})
 		if err != nil {
-			s.log.Warn("search index fetch failed", "error", err)
+			s.log.Warn("search index fetch failed", "error", err, "resume", cont != "")
+			// Cursor viejo que FreshRSS ya no acepta: reintentar una vez desde el tope.
+			if cont != "" && !restarted {
+				restarted = true
+				cont = ""
+				continue
+			}
 			break
 		}
 		if len(pg.Items) == 0 {
+			done = true
 			break
 		}
 		hitKnown := false
@@ -226,21 +253,30 @@ func (s *Server) buildSearchIndex(ctx context.Context, full bool) {
 					continue
 				}
 			}
-			if known[a.Key] && !collectAll {
-				continue
-			}
 			fresh = append(fresh, entryFromArticle(a, htmlsafe.Text(a.ContentHTML)))
 		}
 		cont = pg.Continuation
-		if cont == "" || (hitKnown && !collectAll) {
+		if cont == "" {
+			done = true
+			break
+		}
+		if hitKnown && !collectAll {
+			done = true
 			break
 		}
 	}
 
+	now := time.Now()
 	if len(fresh) == 0 && hadEntries {
 		idx.mu.Lock()
 		idx.ready = true
-		idx.refreshedAt = time.Now()
+		if done {
+			idx.complete = true
+			idx.cont = ""
+		} else if !idx.complete {
+			idx.cont = cont
+		}
+		idx.refreshedAt = now
 		idx.mu.Unlock()
 		return
 	}
@@ -264,16 +300,24 @@ func (s *Server) buildSearchIndex(ctx context.Context, full bool) {
 	for _, e := range merged {
 		keys[e.Key] = true
 	}
-	now := time.Now()
 	idx.mu.Lock()
 	idx.entries, idx.keys, idx.ready, idx.refreshedAt = merged, keys, true, now
+	if done {
+		idx.cont = ""
+		idx.complete = true
+	} else if !idx.complete {
+		idx.cont = cont
+	}
+	contOut, completeOut := idx.cont, idx.complete
 	idx.mu.Unlock()
-	s.saveSearchIndex(merged, now)
+	s.saveSearchIndex(merged, now, contOut, completeOut)
 }
 
-// ensureSearchIndex devuelve true si hay índice para consultar. La primera vez
-// construye en el momento (tarda unos segundos); si ya existe pero está viejo,
-// responde con lo cacheado y refresca en segundo plano.
+// ensureSearchIndex devuelve true si hay índice para consultar. El refresco
+// corre en segundo plano (un request cancelado no lo corta) y el request espera
+// a lo sumo searchWait: con índice caliente es 1 página (~50 ms); la primera
+// pasada completa tarda decenas de segundos y este request responde con lo que
+// ya haya indexado (o vacío si todavía no hay nada).
 func (s *Server) ensureSearchIndex(ctx context.Context) bool {
 	idx := s.search
 	if idx == nil || s.src == nil {
@@ -285,38 +329,42 @@ func (s *Server) ensureSearchIndex(ctx context.Context) bool {
 		return true
 	}
 	if idx.busy {
-		done, ready := idx.done, idx.ready
+		done, hasData := idx.done, idx.ready || len(idx.entries) > 0
 		idx.mu.Unlock()
-		if ready {
+		if hasData {
 			return true
 		}
 		select {
 		case <-done:
 		case <-ctx.Done():
+		case <-time.After(searchWait):
 		}
-		idx.mu.Lock()
-		r := idx.ready
-		idx.mu.Unlock()
-		return r
+		return idx.hasData()
 	}
 	idx.busy = true
 	idx.done = make(chan struct{})
+	done := idx.done
+	full := !idx.ready
 	idx.mu.Unlock()
 
-	// Refresco incremental (o primera construcción) en el momento: con índice
-	// caliente es 1 página (~150 ms) y así los resultados recién llegados no
-	// se pierden por una carrera con el refresh en segundo plano.
-	s.buildSearchIndex(ctx, !idx.isReady())
-	idx.mu.Lock()
-	r := idx.ready
-	idx.mu.Unlock()
-	return r
+	go func() {
+		bctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		defer cancel()
+		s.buildSearchIndex(bctx, full)
+	}()
+
+	select {
+	case <-done:
+	case <-ctx.Done():
+	case <-time.After(searchWait):
+	}
+	return idx.hasData()
 }
 
-func (idx *searchIndex) isReady() bool {
+func (idx *searchIndex) hasData() bool {
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
-	return idx.ready
+	return idx.ready || len(idx.entries) > 0
 }
 
 // searchNotes devuelve los resultados como tarjetas listas para el lector.
