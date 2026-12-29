@@ -14,6 +14,10 @@ import (
 	"time"
 )
 
+// ErrTooShort se devuelve cuando la nota no tiene texto suficiente para
+// resumir (posts de música, titulares sueltos). No es una falla del proveedor.
+var ErrTooShort = errors.New("ai: not enough text to summarize")
+
 const (
 	defaultBase  = "https://openrouter.ai/api/v1"
 	maxBodyBytes = 1 << 20
@@ -75,7 +79,7 @@ const systemPrompt = `Decí de qué trata la nota en dos oraciones, en español 
 func (c *Client) Summarize(ctx context.Context, title, body string) (string, error) {
 	body = strings.TrimSpace(body)
 	if len([]rune(body)) < 120 {
-		return "", errors.New("ai: not enough text to summarize")
+		return "", ErrTooShort
 	}
 	if len(body) > maxInput {
 		body = body[:maxInput]

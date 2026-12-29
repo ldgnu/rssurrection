@@ -141,18 +141,32 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 	text, err := s.ai.Summarize(r.Context(), art.Title, plain)
 	if err != nil {
 		s.log.Warn("summary failed", "error", err)
-		s.setAIError(err)
-		msg := "No se pudo resumir la nota."
-		var st *ai.StatusError
-		if errors.As(err, &st) {
-			msg = st.Reason()
+		// Nota muy corta no es una falla del proveedor: no ensuciar el estado
+		// de la IA que se muestra en Ajustes.
+		if !errors.Is(err, ai.ErrTooShort) {
+			s.setAIError(err)
 		}
-		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "cannot summarize", "message": msg})
+		writeJSON(w, http.StatusBadGateway, map[string]any{
+			"error":   "cannot summarize",
+			"message": summaryErrMessage(err),
+		})
 		return
 	}
 	s.setAIError(nil)
 	s.storeSummary(key, text)
 	writeJSON(w, http.StatusOK, map[string]any{"summary": text, "model": s.ai.Model()})
+}
+
+// summaryErrMessage traduce el error del resumen a un mensaje corto para la UI.
+func summaryErrMessage(err error) string {
+	if errors.Is(err, ai.ErrTooShort) {
+		return "La nota es muy corta para resumirla con IA."
+	}
+	var st *ai.StatusError
+	if errors.As(err, &st) {
+		return st.Reason()
+	}
+	return "No se pudo resumir la nota."
 }
 
 // setAIError recuerda el último problema del proveedor para mostrarlo en Ajustes.
