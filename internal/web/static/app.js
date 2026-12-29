@@ -56,11 +56,79 @@
     } catch (e) { /* nunca romper por un toast */ }
   }
 
-  /* ---------- reglas del lector (localStorage) ---------- */
+  /* ---------- preferencias del lector (servidor + localStorage) ----------
+     El servidor manda las prefs en <script id="rssr-prefs"> (STATE_PATH); se
+     espejan en localStorage para que el arranque no dependa de la red. Si el
+     servidor no tiene nada guardado (instalación vieja), se sube lo local. */
+  var prefs = (function () {
+    var el = document.getElementById('rssr-prefs');
+    if (!el) return null;
+    try {
+      var p = JSON.parse(el.textContent || '{}');
+      if (!p || typeof p !== 'object') return null;
+      p.notes = p.notes || {};
+      p.block = Array.isArray(p.block) ? p.block : [];
+      return p;
+    } catch (e) { return null; }
+  })();
+  function pushPrefs(patch) {
+    if (!prefs) return;
+    prefs.stored = true;
+    fetch('/api/prefs', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch)
+    }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (saved) {
+        if (saved && typeof saved === 'object') {
+          prefs.notes = saved.notes || {};
+          prefs.block = Array.isArray(saved.block) ? saved.block : [];
+          prefs.triage = !!saved.triage;
+        }
+      }).catch(function () { /* queda localStorage */ });
+  }
+  safe('prefs-sync', function () {
+    if (!prefs) return;
+    if (prefs.stored) {
+      try {
+        localStorage.setItem('rssr-triage', prefs.triage ? '1' : '0');
+        localStorage.setItem('rssr-block', JSON.stringify(prefs.block || []));
+        var quitar = [], k, i;
+        for (i = 0; i < localStorage.length; i++) {
+          k = localStorage.key(i);
+          if (k && k.indexOf('rssr-note:') === 0 && !(k.slice(10) in prefs.notes)) quitar.push(k);
+        }
+        quitar.forEach(function (key) { localStorage.removeItem(key); });
+        Object.keys(prefs.notes).forEach(function (key) {
+          localStorage.setItem('rssr-note:' + key, prefs.notes[key]);
+        });
+      } catch (e) {}
+      return;
+    }
+    // migración: no había nada en el servidor, subir lo que haya local
+    var notes = {}, block = [], tri = true;
+    try {
+      for (var j = 0; j < localStorage.length; j++) {
+        var key = localStorage.key(j);
+        if (key && key.indexOf('rssr-note:') === 0) notes[key.slice(10)] = localStorage.getItem(key) || '';
+      }
+      block = JSON.parse(localStorage.getItem('rssr-block') || '[]') || [];
+      if (!Array.isArray(block)) block = [];
+      tri = localStorage.getItem('rssr-triage') !== '0';
+    } catch (e) {}
+    prefs.notes = notes; prefs.block = block; prefs.triage = tri;
+    pushPrefs({ notes: notes, block: block, triage: tri });
+  });
+
+  /* ---------- reglas del lector (localStorage / prefs) ---------- */
   function triageEnabled() {
+    if (prefs && typeof prefs.triage === 'boolean') return prefs.triage;
     try { return localStorage.getItem('rssr-triage') !== '0'; } catch (e) { return true; }
   }
   function blockedWords() {
+    if (prefs && Array.isArray(prefs.block)) {
+      return prefs.block.map(function (w) { return String(w).trim().toLowerCase(); })
+        .filter(function (w) { return w.length > 1; });
+    }
     try {
       var raw = JSON.parse(localStorage.getItem('rssr-block') || '[]');
       return (Array.isArray(raw) ? raw : []).map(function (w) { return String(w).trim().toLowerCase(); })
@@ -1160,6 +1228,10 @@
       if (v === null) return;
       v = v.trim();
       try { if (v) localStorage.setItem(store, v); else localStorage.removeItem(store); } catch (e) {}
+      if (prefs) {
+        if (v) prefs.notes[key] = v; else delete prefs.notes[key];
+        pushPrefs({ notes: prefs.notes });
+      }
       toast(v ? 'Nota guardada' : 'Nota borrada');
     }
 
@@ -1576,11 +1648,13 @@
       var ws = (ta.value || '').split(/[\n,]+/).map(function (w) { return w.trim(); })
         .filter(function (w) { return w.length > 1; });
       try { localStorage.setItem('rssr-block', JSON.stringify(ws)); } catch (e) {}
+      if (prefs) { prefs.block = ws; pushPrefs({ block: ws }); }
       applyBlocked(document);
       if (st) st.textContent = ws.length ? (ws.length + ' palabra(s) bloqueada(s)') : 'Sin palabras bloqueadas';
     });
     if (tg) tg.addEventListener('change', function () {
       try { localStorage.setItem('rssr-triage', tg.checked ? '1' : '0'); } catch (e) {}
+      if (prefs) { prefs.triage = tg.checked; pushPrefs({ triage: tg.checked }); }
     });
   });
 

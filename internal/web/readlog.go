@@ -27,8 +27,9 @@ var (
 )
 
 type readLogFile struct {
-	Read  []string `json:"read"`
-	Theme string   `json:"theme,omitempty"`
+	Read  []string    `json:"read"`
+	Theme string      `json:"theme,omitempty"`
+	Prefs *prefsState `json:"prefs,omitempty"`
 }
 
 func stateLoadLocked() readLogFile {

@@ -19,6 +19,7 @@
 <script src="/static/theme.js?v={{.AssetVer}}"></script>
 <link rel="stylesheet" href="/static/app.css?v={{.AssetVer}}">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<script id="rssr-prefs" type="application/json">{{.PrefsJSON}}</script>
 <script src="/static/app.js?v={{.AssetVer}}" defer></script>
 </head>
 <body class="{{if .Bare}}is-bare{{end}}{{if .Stream}} is-stream{{end}}{{if .Mosaic}} mode-mosaic{{end}}" data-font="{{if .FontSize}}{{.FontSize}}{{else}}1{{end}}"{{if .Calm}} data-modo="calmado"{{else}} data-modo="completo"{{end}}>

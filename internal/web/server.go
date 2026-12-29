@@ -191,6 +191,8 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	mux.HandleFunc("POST /api/ask", s.handleAsk)
 	mux.HandleFunc("POST /api/modo", s.handleMode)
 	mux.HandleFunc("POST /api/theme", s.handleTheme)
+	mux.HandleFunc("GET /api/prefs", s.handlePrefs)
+	mux.HandleFunc("POST /api/prefs", s.handlePrefs)
 	mux.HandleFunc("POST /api/translate", s.handleTranslate)
 	mux.HandleFunc("POST /api/star", s.handleStar)
 	mux.HandleFunc("POST /api/read", s.handleRead)
@@ -295,6 +297,7 @@ type pageData struct {
 	ReadCountStr     string
 	Theme            string
 	ThemeColor       string
+	PrefsJSON        string
 	AIEnabled        bool
 	TranslateToggle  bool
 	LoginError       string
@@ -355,6 +358,7 @@ func (s *Server) baseData(title, nav string) pageData {
 		Nav:        nav,
 		Theme:      theme,
 		ThemeColor: themeColorFor(theme),
+		PrefsJSON:  prefsJSON(),
 		Version:    buildinfo.Version,
 		Configured: s.cfg.FreshRSS.Configured(),
 		AssetVer:   s.assetVer,
