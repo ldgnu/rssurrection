@@ -479,7 +479,7 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	data.SearchQuery = q
 	data.Categories = s.categories(r.Context())
 	data.HasRegional = s.regional != nil && s.regional.Configured()
-	data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(r.Context())
+	data.CategoryCounts, data.UnreadTotal, data.UnreadKnown = s.unreadFor(r.Context())
 	data.ToggleHref = "/buscar?q=" + url.QueryEscape(q)
 	if q != "" {
 		data.Articles = s.searchNotes(r.Context(), q)

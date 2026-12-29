@@ -56,6 +56,30 @@
     } catch (e) { /* nunca romper por un toast */ }
   }
 
+  /* ---------- badge de la app (PWA) ----------
+     navigator.setAppBadge existe en Chrome/Edge instalados y Safari iOS 16.4+;
+     si no está, no pasa nada. El total viene del servidor en body[data-unread]
+     y se ajusta localmente cada vez que se marca leída o no leída. */
+  var unreadBadge = (function () {
+    var raw = document.body.getAttribute('data-unread');
+    if (raw === null) return null;
+    var n = parseInt(raw, 10);
+    return isNaN(n) ? null : n;
+  })();
+  function appBadge(delta) {
+    if (unreadBadge === null) return;
+    unreadBadge = Math.max(0, unreadBadge + (delta || 0));
+    try {
+      if (typeof navigator.setAppBadge !== 'function') return;
+      if (unreadBadge > 0) navigator.setAppBadge(unreadBadge);
+      else if (typeof navigator.clearAppBadge === 'function') navigator.clearAppBadge();
+    } catch (e) {}
+  }
+  safe('app-badge', function () {
+    if (unreadBadge === null) return;
+    appBadge(0);
+  });
+
   /* ---------- caché local de resúmenes IA ----------
      El servidor ya guarda el resumen 7 días, pero el punto del pedido es no
      esperar: pedir el resumen desde la tarjeta lo deja acá y el lector lo
@@ -430,7 +454,7 @@
         fetch('/api/read', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ key: key, read: nextRead })
-        }).then(function (r) { if (!r.ok) throw new Error(r.status); toast(nextRead ? 'Leído' : 'No leído'); })
+        }).then(function (r) { if (!r.ok) throw new Error(r.status); appBadge(nextRead ? -1 : 1); toast(nextRead ? 'Leído' : 'No leído'); })
           .catch(function () { setFlag('read', !nextRead); toast('No se pudo actualizar'); });
         return;
       }
@@ -697,10 +721,11 @@
   safe('mark-read', function () {
     var reader = $('[data-read-key]');
     if (!reader) return;
+    var yaLeida = reader.getAttribute('data-read') === '1';
     fetch('/api/read', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ key: reader.getAttribute('data-read-key'), read: true })
-    }).catch(function () {});
+    }).then(function (r) { if (r.ok && !yaLeida) appBadge(-1); }).catch(function () {});
   });
 
   /* ---------- resumen con IA ---------- */
@@ -956,7 +981,7 @@
       fetch('/api/mark-all-read', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ scope: scope, id: id })
-      }).then(function (r) { if (!r.ok) throw new Error(r.status); toast('Marcado como leído'); window.setTimeout(function () { location.reload(); }, 600); })
+      }).then(function (r) { if (!r.ok) throw new Error(r.status); if (scope === 'all' && unreadBadge !== null) appBadge(-unreadBadge); toast('Marcado como leído'); window.setTimeout(function () { location.reload(); }, 600); })
         .catch(function () { toast('No se pudo marcar'); });
     });
   });
@@ -1108,7 +1133,7 @@
             fetch('/api/read', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ key: key, read: true })
-            }).catch(function () {});
+            }).then(function (r) { if (r.ok) appBadge(-1); }).catch(function () {});
           }
         }
         autoReadLast = cur;
@@ -1238,6 +1263,7 @@
       }).then(function (r) {
         if (!r.ok) throw new Error(r.status);
         card.classList.add('is-read');
+        appBadge(-1);
         toast('Marcada como leída');
       }).catch(function () { toast('No se pudo marcar'); });
     }
@@ -1287,13 +1313,14 @@
         body: JSON.stringify(payload)
       }).then(function (r) {
         if (!r.ok) throw new Error(r.status);
+        if (kind === 'read') appBadge(-1);
         advance();
         toast(kind === 'star' ? 'Guardada para después' : 'Descartada', 'Deshacer', function () {
           visual(false);
           fetch(url, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(kind === 'star' ? { key: key, starred: false } : { key: key, read: false })
-          }).catch(function () {});
+          }).then(function (r2) { if (r2.ok && kind === 'read') appBadge(1); }).catch(function () {});
           goTo(idx);
         });
       }).catch(function () {
@@ -1491,6 +1518,7 @@
       }).then(function (r) {
         if (!r.ok) throw new Error(r.status);
         tarjeta.classList.toggle('is-read', marcar);
+        appBadge(marcar ? -1 : 1);
         toast(marcar ? 'Marcada como leída' : 'Marcada como no leída');
       }).catch(function () { toast('No se pudo marcar'); });
     }

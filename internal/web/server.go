@@ -166,6 +166,7 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	mux.HandleFunc("GET /a/{key}", s.handleArticle)
 	mux.HandleFunc("GET /c/{slug}", s.handleCategory)
 	mux.HandleFunc("GET /guardados", s.handleSaved)
+	mux.HandleFunc("GET /aleatoria", s.handleRandom)
 	mux.HandleFunc("GET /buscar", s.handleSearch)
 	mux.HandleFunc("GET /api/search", s.handleAPISearch)
 	mux.HandleFunc("GET /escritorio", s.handleDesktop)
@@ -316,6 +317,7 @@ type pageData struct {
 	HasRegional      bool
 	CategoryCounts   map[string]int
 	UnreadTotal      int
+	UnreadKnown      bool // el handler calculó el total (para el badge de la PWA)
 	OnlyUnread       bool
 	UnreadHref       string
 	MoreHref         string

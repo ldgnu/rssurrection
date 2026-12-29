@@ -63,7 +63,7 @@ func (s *Server) handleFeeds(w http.ResponseWriter, r *http.Request) {
 	}
 	data.Categories = s.categories(r.Context())
 	data.HasRegional = s.regional != nil && s.regional.Configured()
-	data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(r.Context())
+	data.CategoryCounts, data.UnreadTotal, data.UnreadKnown = s.unreadFor(r.Context())
 	if err != nil {
 		data.DiagErr = friendlyError(err)
 		data.DiagKind = freshrss.Kind(err)

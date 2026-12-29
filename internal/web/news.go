@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"html/template"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -356,7 +357,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	data := s.baseData("Ajustes", "ajustes")
 	data.Categories = s.categories(r.Context())
 	data.HasRegional = s.regional != nil && s.regional.Configured()
-	data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(r.Context())
+	data.CategoryCounts, data.UnreadTotal, data.UnreadKnown = s.unreadFor(r.Context())
 	data.Mosaic = isMosaic(r)
 	data.ToggleHref = "/"
 	if data.Mosaic {
@@ -379,7 +380,7 @@ func (s *Server) handleCategories(w http.ResponseWriter, r *http.Request) {
 	data := s.baseData("Categorías", "feeds")
 	data.Categories = s.categories(r.Context())
 	data.HasRegional = s.regional != nil && s.regional.Configured()
-	data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(r.Context())
+	data.CategoryCounts, data.UnreadTotal, data.UnreadKnown = s.unreadFor(r.Context())
 	s.render(w, r, http.StatusOK, "categorias", data)
 }
 
@@ -518,7 +519,7 @@ func (s *Server) renderFeedAs(w http.ResponseWriter, r *http.Request, stream fre
 	data.Categories = s.categories(reqCtx)
 	data.HasRegional = s.regional != nil && s.regional.Configured()
 	data.PrevHref, data.NextHref = categoryNeighbours(data.Categories, label)
-	data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(reqCtx)
+	data.CategoryCounts, data.UnreadTotal, data.UnreadKnown = s.unreadFor(reqCtx)
 
 	res := <-pageCh
 	page, err := res.page, res.err
@@ -558,7 +559,7 @@ func (s *Server) renderFeedAs(w http.ResponseWriter, r *http.Request, stream fre
 		}
 		go s.warmSummaries(keys)
 	}
-	data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(r.Context())
+	data.CategoryCounts, data.UnreadTotal, data.UnreadKnown = s.unreadFor(r.Context())
 	if tpl == "escritorio" {
 		data.Articles = heroFirst(data.Articles)
 		base := "/escritorio"
@@ -756,7 +757,41 @@ func (s *Server) unreadByLabel(ctx context.Context) (map[string]int, int) {
 	return copyOf, total
 }
 
+// unreadFor envuelve unreadByLabel y marca UnreadKnown para que el layout
+// publique data-unread (badge de la PWA).
+func (s *Server) unreadFor(ctx context.Context) (map[string]int, int, bool) {
+	counts, total := s.unreadByLabel(ctx)
+	return counts, total, true
+}
+
 const unreadTTL = 45 * time.Second
+
+// handleRandom abre una nota sin leer cualquiera: es el atajo "Aleatoria"
+// del manifest de la PWA. Si no hay nada sin leer o FreshRSS falla, cae a
+// la portada filtrada por no leídos.
+func (s *Server) handleRandom(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.FreshRSS.Configured() {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	page, err := s.src.ItemIDs(r.Context(), freshrss.IDQuery{
+		Stream:     freshrss.ReadingList(),
+		Count:      100,
+		OnlyUnread: true,
+	})
+	if err != nil {
+		s.log.Warn("cannot pick random unread", "error", err)
+		http.Redirect(w, r, "/?unread=1", http.StatusSeeOther)
+		return
+	}
+	keys := page.Keys()
+	if len(keys) == 0 {
+		http.Redirect(w, r, "/?unread=1", http.StatusSeeOther)
+		return
+	}
+	key := keys[rand.IntN(len(keys))]
+	http.Redirect(w, r, "/a/"+key, http.StatusSeeOther)
+}
 
 func (s *Server) fetchUnread(ctx context.Context) (map[string]int, int) {
 	out := make(map[string]int)
@@ -935,7 +970,7 @@ func (s *Server) handleArticle(w http.ResponseWriter, r *http.Request) {
 	data.BackHref = "/escritorio"
 	data.Categories = s.categories(r.Context())
 	data.HasRegional = s.regional != nil && s.regional.Configured()
-	data.CategoryCounts, data.UnreadTotal = s.unreadByLabel(r.Context())
+	data.CategoryCounts, data.UnreadTotal, data.UnreadKnown = s.unreadFor(r.Context())
 	data.AIEnabled = s.ai != nil
 	data.FontSize = "1"
 	if c, err := r.Cookie("rssr_font"); err == nil && (c.Value == "1" || c.Value == "2" || c.Value == "3") {
