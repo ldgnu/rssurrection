@@ -13,5 +13,28 @@
     { "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "No leídos",
+      "short_name": "No leídos",
+      "description": "Sólo las notas sin leer",
+      "url": "/?unread=1",
+      "icons": [{ "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Para después",
+      "short_name": "Para después",
+      "description": "Las notas guardadas para leer después",
+      "url": "/guardados",
+      "icons": [{ "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Nota aleatoria",
+      "short_name": "Aleatoria",
+      "description": "Abrir una nota sin leer cualquiera",
+      "url": "/aleatoria",
+      "icons": [{ "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

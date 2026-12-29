@@ -37,8 +37,10 @@ type itemsEntry struct {
 }
 
 type idEntry struct {
-	n  int
-	at time.Time
+	n    int
+	refs []freshrss.ItemRef
+	cont string
+	at   time.Time
 }
 
 type unreadEntry struct {
@@ -254,13 +256,13 @@ func (c *cachedSource) ItemIDs(ctx context.Context, q freshrss.IDQuery) (freshrs
 	c.mu.Lock()
 	if e, ok := c.ids[key]; ok && time.Since(e.at) < 20*time.Second {
 		c.mu.Unlock()
-		return freshrss.IDPage{ItemRefs: make([]freshrss.ItemRef, e.n)}, nil
+		return freshrss.IDPage{ItemRefs: append([]freshrss.ItemRef(nil), e.refs...), Continuation: e.cont}, nil
 	}
 	c.mu.Unlock()
 	page, err := c.base.ItemIDs(ctx, q)
 	if err == nil {
 		c.mu.Lock()
-		c.ids[key] = idEntry{n: len(page.ItemRefs), at: time.Now()}
+		c.ids[key] = idEntry{n: len(page.ItemRefs), refs: append([]freshrss.ItemRef(nil), page.ItemRefs...), cont: page.Continuation, at: time.Now()}
 		c.mu.Unlock()
 	}
 	return page, err

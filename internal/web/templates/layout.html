@@ -22,7 +22,7 @@
 <script id="rssr-prefs" type="application/json">{{.PrefsJSON}}</script>
 <script src="/static/app.js?v={{.AssetVer}}" defer></script>
 </head>
-<body class="{{if .Bare}}is-bare{{end}}{{if .Stream}} is-stream{{end}}{{if .Mosaic}} mode-mosaic{{end}}" data-font="{{if .FontSize}}{{.FontSize}}{{else}}1{{end}}"{{if .Calm}} data-modo="calmado"{{else}} data-modo="completo"{{end}}>
+<body class="{{if .Bare}}is-bare{{end}}{{if .Stream}} is-stream{{end}}{{if .Mosaic}} mode-mosaic{{end}}" data-font="{{if .FontSize}}{{.FontSize}}{{else}}1{{end}}"{{if .Calm}} data-modo="calmado"{{else}} data-modo="completo"{{end}}{{if .UnreadKnown}} data-unread="{{.UnreadTotal}}"{{end}}>
 <a class="skip" href="#main">Saltar al contenido</a>
 {{if not .Bare}}<header class="chrome">
   <div class="chrome-row">

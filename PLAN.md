@@ -99,6 +99,17 @@
   con Playwright sobre el `app.js` real (ambos caminos: hoja del lector y
   mini-sheet): PNG `image/png` 1080×1080, ~1 MB, 130–210 ms, sin errores de
   página.
+- **Etapa 19** — "Atajos de app y badge dinámico": el manifest suma `shortcuts`
+  (No leídos `/?unread=1`, Para después `/guardados`, Aleatoria `/aleatoria`), y
+  el badge del ícono instalado usa `navigator.setAppBadge`/`clearAppBadge` con
+  la cuenta de no leídos. El total viaja en `body[data-unread]` (sólo en las
+  páginas que lo calculan, `UnreadKnown`) y `app.js` lo ajusta al marcar
+  leída/no leída (lector, auto-leída al scrollear, triage con deshacer,
+  mini-sheet, marcar todo). `/aleatoria` pide hasta 100 ids sin leer al azar
+  (lectura de ids con `OnlyUnread`) y redirige a `/a/{key}`; si no hay nada o
+  FreshRSS falla cae a `/?unread=1`. El caché de `ItemIDs` ahora guarda los
+  refs reales (antes devolvía sólo el conteo) para que los atajos funcionen
+  también con caché caliente.
 
 ## Pendiente
 

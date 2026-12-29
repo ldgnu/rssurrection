@@ -2,7 +2,7 @@
 <div class="read-progress" id="read-progress" aria-hidden="true"></div>
 {{with .Article}}
 <div class="reader-wrap">
-  <article class="reader" data-read-key="{{.Key}}">
+  <article class="reader" data-read-key="{{.Key}}" data-read="{{if .Read}}1{{else}}0{{end}}">
     <header class="reader-head">
       <p class="reader-kicker">{{.Feed}}</p>
       <h1 class="reader-title">{{.Title}}</h1>
