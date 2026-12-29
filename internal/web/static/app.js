@@ -2101,10 +2101,48 @@
 
   safe('service-worker', function () {
     if (!('serviceWorker' in navigator)) return;
-    // Limpieza: si quedó un SW de versiones anteriores, lo desregistramos.
-    navigator.serviceWorker.getRegistrations().then(function (regs) {
-      regs.forEach(function (r) { r.unregister(); });
-    }).catch(function () {});
+    // Modo offline: el SW cachea el armazón y las últimas notas abiertas.
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function () {
+      // Calienta la biblioteca "Para después" para poder abrirla sin señal
+      // (el SW guarda las respuestas HTML de este fetch).
+      window.setTimeout(function () {
+        if (!navigator.onLine) return;
+        fetch('/guardados', { headers: { 'Accept': 'text/html' }, credentials: 'same-origin' })
+          .catch(function () {});
+      }, 2500);
+    }).catch(function (err) {
+      if (window.console && console.error) console.error('[rssurrection] sw:', err);
+    });
+  });
+
+  safe('offline', function () {
+    var bar = null;
+    function render() {
+      var off = navigator.onLine === false;
+      if (off) {
+        if (!bar) {
+          bar = document.createElement('div');
+          bar.className = 'offline-bar';
+          bar.setAttribute('role', 'status');
+          bar.textContent = 'Sin conexión — mostrando lo guardado';
+          document.body.appendChild(bar);
+        }
+        bar.hidden = false;
+        bar.classList.add('is-visible');
+      } else if (bar) {
+        bar.classList.remove('is-visible');
+        bar.hidden = true;
+      }
+    }
+    window.addEventListener('offline', function () {
+      render();
+      toast('Sin conexión — podés seguir con lo guardado');
+    });
+    window.addEventListener('online', function () {
+      render();
+      toast('De nuevo en línea');
+    });
+    render();
   });
 
   document.documentElement.setAttribute('data-js', 'ok');
