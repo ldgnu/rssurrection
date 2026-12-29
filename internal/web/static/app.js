@@ -56,6 +56,36 @@
     } catch (e) { /* nunca romper por un toast */ }
   }
 
+  /* ---------- caché local de resúmenes IA ----------
+     El servidor ya guarda el resumen 7 días, pero el punto del pedido es no
+     esperar: pedir el resumen desde la tarjeta lo deja acá y el lector lo
+     muestra al instante al abrir la nota. */
+  var SUMMARY_TTL = 7 * 24 * 60 * 60 * 1000;
+  function summaryCacheGet(key) {
+    if (!key) return '';
+    try {
+      var raw = localStorage.getItem('rssr-summary:' + key);
+      if (!raw) return '';
+      var o = JSON.parse(raw);
+      if (o && typeof o.text === 'string' && o.text && (Date.now() - (o.at || 0)) < SUMMARY_TTL) return o.text;
+    } catch (e) {}
+    return '';
+  }
+  function summaryCachePut(key, text) {
+    if (!key || !text) return;
+    try { localStorage.setItem('rssr-summary:' + key, JSON.stringify({ text: text, at: Date.now() })); } catch (e) {}
+  }
+  function fetchSummary(key) {
+    return fetch('/api/summary', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: key })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        return { ok: r.ok, data: d };
+      });
+    });
+  }
+
   /* ---------- preferencias del lector (servidor + localStorage) ----------
      El servidor manda las prefs en <script id="rssr-prefs"> (STATE_PATH); se
      espejan en localStorage para que el arranque no dependa de la red. Si el
@@ -508,16 +538,16 @@
     var box = $('#ai-box');
     if (!box) return;
     var text = $('#ai-text');
-    fetch('/api/summary', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key: box.getAttribute('data-key') })
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) {
-        return { ok: r.ok, data: d };
-      });
-    }).then(function (res) {
+    var key = box.getAttribute('data-key');
+    var cached = summaryCacheGet(key);
+    if (cached) {
+      if (text) text.textContent = cached;
+      return;
+    }
+    fetchSummary(key).then(function (res) {
       if (res.ok && res.data.summary) {
         if (text) text.textContent = res.data.summary;
+        summaryCachePut(key, res.data.summary);
         return;
       }
       // Sin saldo o sin clave el bloque queda, pero explicando qué pasa: antes
@@ -1178,6 +1208,8 @@
       sheet.setAttribute('aria-label', 'Opciones de la nota');
       sheet.innerHTML =
         '<p class="mini-title"></p>' +
+        '<div class="mini-summary" hidden><p class="mini-summary-text"></p></div>' +
+        '<button class="mini-item" type="button" data-mini="summarize">Resumen IA</button>' +
         '<button class="mini-item" type="button" data-mini="star"></button>' +
         '<button class="mini-item" type="button" data-mini="read"></button>' +
         '<button class="mini-item" type="button" data-mini="note">Agregar nota</button>' +
@@ -1195,6 +1227,7 @@
         if (action === 'close') { cerrar(); return; }
         if (action === 'open') { location.href = activo.link.getAttribute('href'); return; }
         if (action === 'note') { nota(activo); cerrar(); return; }
+        if (action === 'summarize') { resumenIA(activo); return; }
         accion(activo, action);
         cerrar();
       });
@@ -1213,6 +1246,14 @@
         var savedNote = localStorage.getItem('rssr-note:' + link.getAttribute('data-key'));
         $('[data-mini="note"]', sheet).textContent = savedNote ? 'Editar nota' : 'Agregar nota';
       } catch (e) {}
+      // el resumen se muestra en el mismo sheet; al reabrirlo arranca oculto
+      var sumBox = $('.mini-summary', sheet);
+      if (sumBox) { sumBox.hidden = true; sumBox.classList.remove('is-loading'); }
+      var sumBtn = $('[data-mini="summarize"]', sheet);
+      if (sumBtn) {
+        sumBtn.disabled = false;
+        sumBtn.textContent = summaryCacheGet(link.getAttribute('data-key')) ? 'Ver resumen IA' : 'Resumen IA';
+      }
       $('.mini-title', sheet).textContent = link.getAttribute('data-title') || '';
       sheet.classList.add('is-open');
       backdrop.classList.add('is-open');
@@ -1268,6 +1309,45 @@
         tarjeta.classList.toggle('is-read', marcar);
         toast(marcar ? 'Marcada como leída' : 'Marcada como no leída');
       }).catch(function () { toast('No se pudo marcar'); });
+    }
+
+    // resumenIA pide (o reusa) el resumen de IA de la tarjeta y lo muestra
+    // dentro del mini-sheet, sin abrir la nota.
+    function resumenIA(ctx) {
+      var key = ctx.link.getAttribute('data-key');
+      if (!key) return;
+      var box = $('.mini-summary', sheet), txt = $('.mini-summary-text', sheet);
+      if (!box || !txt) return;
+      box.hidden = false;
+      txt.classList.remove('is-error');
+      var btn = $('[data-mini="summarize"]', sheet);
+      if (btn) btn.disabled = true;
+
+      var cached = summaryCacheGet(key);
+      if (cached) {
+        txt.textContent = cached;
+        if (btn) btn.disabled = false;
+        return;
+      }
+      box.classList.add('is-loading');
+      txt.textContent = 'Pensando el resumen…';
+      fetchSummary(key).then(function (res) {
+        box.classList.remove('is-loading');
+        if (btn) btn.disabled = false;
+        if (res.ok && res.data.summary) {
+          txt.textContent = res.data.summary;
+          summaryCachePut(key, res.data.summary);
+          if (btn) btn.textContent = 'Ver resumen IA';
+          return;
+        }
+        txt.classList.add('is-error');
+        txt.textContent = res.data.message || 'No se pudo resumir la nota.';
+      }).catch(function () {
+        box.classList.remove('is-loading');
+        if (btn) btn.disabled = false;
+        txt.classList.add('is-error');
+        txt.textContent = 'No se pudo conectar con la IA.';
+      });
     }
 
     function cancelar() {

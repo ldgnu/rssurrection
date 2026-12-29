@@ -1762,6 +1762,26 @@ body.is-stream .card-like { top: .75rem; }
 }
 .mini-item:hover, .mini-item:focus-visible { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .mini-cancel { color: var(--ink-soft); border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; margin-top: .2rem; }
+.mini-summary {
+  margin: .1rem .55rem .55rem;
+  padding: .6rem .7rem;
+  border-left: 3px solid var(--accent, var(--ink-soft));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  max-height: 34dvh;
+  overflow-y: auto;
+}
+.mini-summary[hidden] { display: none; }
+.mini-summary-text {
+  margin: 0;
+  font-family: var(--serif, var(--sans));
+  font-size: .9rem;
+  line-height: 1.45;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.mini-summary.is-loading .mini-summary-text { color: var(--ink-soft); font-style: italic; }
+.mini-summary-text.is-error { color: var(--ink-soft); font-style: italic; }
 @media (prefers-reduced-motion: reduce) {
   .mini-sheet { transition: none; }
 }
