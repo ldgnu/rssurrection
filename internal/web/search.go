@@ -215,54 +215,61 @@ func (s *Server) buildSearchIndex(ctx context.Context, full bool) {
 	fresh := make([]searchEntry, 0, 64)
 	seen := make(map[string]bool)
 	restarted := false
-	done := false // recorrió hasta el final del reading-list
+	done := false    // recorrió hasta el final del reading-list
+	aborted := false // corte por error o timeout: guardar cursor y seguir después
 
-	for page := 0; page < searchMaxPages; page++ {
-		if ctx.Err() != nil {
-			break
-		}
-		pg, err := s.src.StreamContents(ctx, freshrss.StreamQuery{
-			Stream:       freshrss.ReadingList(),
-			Count:        searchPageSize,
-			Continuation: cont,
-		})
-		if err != nil {
-			s.log.Warn("search index fetch failed", "error", err, "resume", cont != "")
-			// Cursor viejo que FreshRSS ya no acepta: reintentar una vez desde el tope.
-			if cont != "" && !restarted {
-				restarted = true
-				cont = ""
-				continue
+	// Cada pasada recorre hasta searchMaxPages páginas; si el archivo es más
+	// grande, la siguiente pasada sigue con el mismo cursor (todo en background).
+	for pass := 0; pass < 20 && !done && !aborted; pass++ {
+		for page := 0; page < searchMaxPages; page++ {
+			if ctx.Err() != nil {
+				aborted = true
+				break
 			}
-			break
-		}
-		if len(pg.Items) == 0 {
-			done = true
-			break
-		}
-		hitKnown := false
-		for _, it := range pg.Items {
-			a := it.Article()
-			if a.Key == "" || seen[a.Key] {
-				continue
-			}
-			seen[a.Key] = true
-			if known[a.Key] {
-				hitKnown = true
-				if !collectAll {
+			pg, err := s.src.StreamContents(ctx, freshrss.StreamQuery{
+				Stream:       freshrss.ReadingList(),
+				Count:        searchPageSize,
+				Continuation: cont,
+			})
+			if err != nil {
+				s.log.Warn("search index fetch failed", "error", err, "resume", cont != "")
+				// Cursor viejo que FreshRSS ya no acepta: reintentar una vez desde el tope.
+				if cont != "" && !restarted {
+					restarted = true
+					cont = ""
 					continue
 				}
+				aborted = true
+				break
 			}
-			fresh = append(fresh, entryFromArticle(a, htmlsafe.Text(a.ContentHTML)))
-		}
-		cont = pg.Continuation
-		if cont == "" {
-			done = true
-			break
-		}
-		if hitKnown && !collectAll {
-			done = true
-			break
+			if len(pg.Items) == 0 {
+				done = true
+				break
+			}
+			hitKnown := false
+			for _, it := range pg.Items {
+				a := it.Article()
+				if a.Key == "" || seen[a.Key] {
+					continue
+				}
+				seen[a.Key] = true
+				if known[a.Key] {
+					hitKnown = true
+					if !collectAll {
+						continue
+					}
+				}
+				fresh = append(fresh, entryFromArticle(a, htmlsafe.Text(a.ContentHTML)))
+			}
+			cont = pg.Continuation
+			if cont == "" {
+				done = true
+				break
+			}
+			if hitKnown && !collectAll {
+				done = true
+				break
+			}
 		}
 	}
 
