@@ -70,6 +70,14 @@
   `localStorage` y, si el servidor no tenía nada, migra lo local una vez.
   Pruebas en `prefs_test.go`; verificado en vivo (persistencia, merge parcial,
   cross-origin 403, latencia GET ~120 ms por Cloudflare).
+- **Etapa 16** — buscador global de notas (`search.go`): índice liviano en
+  memoria con título/fuente/texto normalizado sin acentos, persistido en
+  `search-index.json` junto al `STATE_PATH` y refrescado de forma incremental
+  contra el reading-list de FreshRSS (la API GReader ignora `search`).
+  `/api/search?q=` alimenta el desplegable instantáneo (debounce 180 ms) en la
+  barra superior de portada, guardados y escritorio; Enter va a `/buscar?q=`
+  con los resultados como portada. Input `font-size: 1rem` para que iOS no
+  haga zoom al enfocar. Pruebas en `search_test.go`.
 
 ## Pendiente
 

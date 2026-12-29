@@ -1712,6 +1712,101 @@
     }
   });
 
+  safe('search', function () {
+    var forms = $$('form[data-search]');
+    if (!forms.length) return;
+    var seq = 0;
+
+    function hideBox(box) { box.hidden = true; box.innerHTML = ''; }
+
+    function render(box, data) {
+      box.innerHTML = '';
+      var q = (data && data.q) || '';
+      var list = (data && data.results) || [];
+      if (!list.length) {
+        var p = document.createElement('p');
+        p.className = 'search-empty';
+        p.textContent = 'Sin resultados para “' + q + '”';
+        box.appendChild(p);
+        box.hidden = false;
+        return;
+      }
+      var ul = document.createElement('ul');
+      ul.className = 'search-hits';
+      list.forEach(function (r) {
+        var li = document.createElement('li');
+        var a = document.createElement('a');
+        a.className = 'search-hit';
+        a.href = r.href;
+        if (r.image) {
+          var img = document.createElement('img');
+          img.src = r.image; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+          a.appendChild(img);
+        }
+        var body = document.createElement('span');
+        body.className = 'search-hit-body';
+        var feed = document.createElement('span');
+        feed.className = 'search-hit-feed'; feed.textContent = r.feed || '';
+        var title = document.createElement('span');
+        title.className = 'search-hit-title'; title.textContent = r.title || '';
+        var tm = document.createElement('span');
+        tm.className = 'search-hit-time'; tm.textContent = r.time || '';
+        body.appendChild(feed); body.appendChild(title); body.appendChild(tm);
+        a.appendChild(body);
+        li.appendChild(a);
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+      var all = document.createElement('a');
+      all.className = 'search-all';
+      all.href = '/buscar?q=' + encodeURIComponent(q);
+      all.textContent = 'Ver todos los resultados →';
+      box.appendChild(all);
+      box.hidden = false;
+    }
+
+    forms.forEach(function (form) {
+      var input = form.querySelector('[data-search-input]');
+      var box = form.querySelector('[data-search-results]');
+      if (!input || !box) return;
+      var timer = 0;
+
+      function run(q) {
+        var my = ++seq;
+        fetch('/api/search?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } })
+          .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+          .then(function (data) { if (my === seq) render(box, data); })
+          .catch(function () { if (my === seq) hideBox(box); });
+      }
+
+      input.addEventListener('input', function () {
+        var q = input.value.trim();
+        window.clearTimeout(timer);
+        if (q.length < 2) { seq++; hideBox(box); return; }
+        timer = window.setTimeout(function () { run(q); }, 180);
+      });
+      input.addEventListener('focus', function () {
+        if (input.value.trim().length >= 2 && box.hidden) run(input.value.trim());
+      });
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { hideBox(box); input.blur(); }
+        if (e.key === 'ArrowDown') {
+          var first = box.querySelector('.search-hit');
+          if (first) { e.preventDefault(); first.focus(); }
+        }
+      });
+      box.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { hideBox(box); input.focus(); }
+      });
+      document.addEventListener('click', function (e) {
+        if (!form.contains(e.target)) hideBox(box);
+      });
+      form.addEventListener('submit', function (e) {
+        if (!input.value.trim()) { e.preventDefault(); input.focus(); }
+      });
+    });
+  });
+
   safe('service-worker', function () {
     if (!('serviceWorker' in navigator)) return;
     // Limpieza: si quedó un SW de versiones anteriores, lo desregistramos.

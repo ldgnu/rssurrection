@@ -16,11 +16,12 @@
 
 <header class="feed-top">
   <div class="feed-head">
-    <h1 class="feed-kicker">{{if .Saved}}{{if eq .SavedTab "leidos"}}Leídos{{else}}Guardados{{end}}{{else if .Category}}{{.Category}}{{else}}Portada{{end}}</h1>
+    <h1 class="feed-kicker">{{if .SearchMode}}Buscar{{else if .Saved}}{{if eq .SavedTab "leidos"}}Leídos{{else}}Guardados{{end}}{{else if .Category}}{{.Category}}{{else}}Portada{{end}}</h1>
     <a class="feed-view" href="{{.ToggleHref}}" aria-label="{{if .Mosaic}}Ver una nota por pantalla{{else}}Ver mosaico{{end}}" title="{{if .Mosaic}}Una por pantalla{{else}}Mosaico{{end}}">
       {{if .Mosaic}}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 10h16"/></svg>{{else}}<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg>{{end}}
     </a>
   </div>
+  {{template "searchbox" .}}
   <nav class="cats" aria-label="Secciones">
     <a class="chip-cat{{if not .Category}} is-on{{end}}" href="/{{if .Mosaic}}?v=mosaic{{end}}"{{if not .Category}} aria-current="page"{{end}}>Todas</a>
     {{if .HasRegional}}<a class="chip-cat{{if eq .Category "Regional"}} is-on{{end}}" href="/regional{{if .Mosaic}}?v=mosaic{{end}}"{{if eq .Category "Regional"}} aria-current="page"{{end}}>Regional</a>{{end}}
@@ -63,6 +64,7 @@
   <div class="feed-head">
     <h1 class="feed-kicker">{{if eq .SavedTab "leidos"}}Leídos{{else}}Guardados{{end}}</h1>
   </div>
+  {{template "searchbox" .}}
   <nav class="saved-tabs" aria-label="Biblioteca">
     <a class="saved-tab{{if ne .SavedTab "leidos"}} is-on{{end}}" href="{{.SavedDespuesHref}}">Para después{{if .SavedCountStr}} <span class="saved-count">{{.SavedCountStr}}</span>{{end}}</a>
     <a class="saved-tab{{if eq .SavedTab "leidos"}} is-on{{end}}" href="{{.SavedLeidosHref}}">Leídos{{if .ReadCountStr}} <span class="saved-count">{{.ReadCountStr}}</span>{{end}}</a>
@@ -72,7 +74,15 @@
 {{end}}
 {{if not .DiagErr}}
 <section class="empty">
-  {{if .Saved}}
+  {{if .SearchMode}}
+  {{if .SearchQuery}}
+  <h2>Sin resultados para “{{.SearchQuery}}”</h2>
+  <p>Probá con otra palabra o con menos términos.</p>
+  {{else}}
+  <h2>Buscar en todas las notas</h2>
+  <p>Escribí título, fuente o texto en la barra de arriba.</p>
+  {{end}}
+  {{else if .Saved}}
   {{if eq .SavedTab "leidos"}}
   <h2>Todavía no leíste nada</h2>
   <p>Las notas que descartes o marques como leídas aparecen acá.</p>
@@ -173,4 +183,12 @@
   <a class="drawer-item cat-order{{if eq .Label $.Category}} is-active{{end}}" data-cat="{{.Slug}}" href="/c/{{.Slug}}{{if $.Mosaic}}?v=mosaic{{end}}">{{.Label}}</a>
   {{end}}
 </nav>
+{{end}}
+
+{{define "searchbox"}}
+<form class="top-search" method="get" action="/buscar" role="search" data-search>
+  <svg class="top-search-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
+  <input type="search" name="q" value="{{.SearchQuery}}" placeholder="Buscar en todas las notas" aria-label="Buscar en todas las notas" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" data-search-input>
+  <div class="search-results" data-search-results hidden></div>
+</form>
 {{end}}

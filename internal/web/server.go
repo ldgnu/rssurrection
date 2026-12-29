@@ -72,6 +72,7 @@ type Server struct {
 	media    *media.Proxy
 	ai       *ai.Client
 	regional *regional.Fetcher
+	search   *searchIndex
 
 	limiter *loginLimiter
 	aiLimit *aiLimiter
@@ -109,6 +110,7 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 		src = newCachedSource(src)
 	}
 	s := &Server{cfg: cfg, log: log, src: src, media: mp, ai: aiClient, regional: rf,
+		search:       newSearchIndex(),
 		summaries:    make(map[string]summaryEntry),
 		sumInflight:  make(map[string]bool),
 		translations: make(map[string]translationEntry),
@@ -164,6 +166,8 @@ func New(cfg config.Config, log *slog.Logger, src DataSource, mp *media.Proxy, a
 	mux.HandleFunc("GET /a/{key}", s.handleArticle)
 	mux.HandleFunc("GET /c/{slug}", s.handleCategory)
 	mux.HandleFunc("GET /guardados", s.handleSaved)
+	mux.HandleFunc("GET /buscar", s.handleSearch)
+	mux.HandleFunc("GET /api/search", s.handleAPISearch)
 	mux.HandleFunc("GET /escritorio", s.handleDesktop)
 	mux.HandleFunc("GET /escritorio/guardados", s.handleDesktopSaved)
 	mux.HandleFunc("GET /feeds", s.handleFeeds)
@@ -316,6 +320,9 @@ type pageData struct {
 	UnreadHref       string
 	MoreHref         string
 	BackHref         string
+	SearchMode       bool
+	SearchQuery      string
+	SearchCount      int
 }
 
 // modeKey guarda el modo elegido en el contexto del request.
