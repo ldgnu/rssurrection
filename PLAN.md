@@ -62,6 +62,14 @@
   (70 feeds verificados con `scripts/check_catalog.py`), autodescubrimiento por
   `<link rel="alternate">` y sondeo de rutas típicas, y feeds por tema.
   La descarga usa el cliente con guarda SSRF del proxy de imágenes.
+- **Etapa 15** — preferencias del lector sincronizadas entre dispositivos
+  (`/api/prefs` + `prefs.go`): notas, palabras bloqueadas y gestos (triage) se
+  guardan en el mismo JSON de `STATE_PATH` que el read-log y el tema, con POST
+  parcial, sanitizado y `sameOrigin`, tope de 256 KB. El HTML embebe las prefs
+  en `<script id="rssr-prefs">` para pintar sin parpadeo; `app.js` espeja a
+  `localStorage` y, si el servidor no tenía nada, migra lo local una vez.
+  Pruebas en `prefs_test.go`; verificado en vivo (persistencia, merge parcial,
+  cross-origin 403, latencia GET ~120 ms por Cloudflare).
 
 ## Pendiente
 
